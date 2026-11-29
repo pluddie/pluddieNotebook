@@ -2,7 +2,7 @@
 <html lang="zh-Hant" data-mode="light">
 <head>
 <meta charset="utf-8">
-<meta name="pn-build" content="1794991059">
+<meta name="pn-build" content="1795918844">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <style>body{margin:0}img{max-width:100%}html,body{overscroll-behavior:none}html body .app{position:fixed;inset:0}html .topbar{padding-top:max(10px,env(safe-area-inset-top))}html .main{padding-bottom:max(12px,env(safe-area-inset-bottom))}</style>
 <link rel="manifest" href="manifest.json">
@@ -1004,7 +1004,7 @@ function resetView(v){   // a tab's default: posts → the grid, notes → the f
   if(v === 'posts'){ if(cur) closePost(); $$('#gridView, #view-posts .lbody').forEach(x => { x.scrollTop = 0; }); }
   else { openNote(firstNoteId()); $('#notes').classList.remove('show-editor'); $('#nitems').scrollTop = 0; }
 }
-$('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if(!b || b.classList.contains('on')) return; resetView(b.dataset.view); showView(b.dataset.view); });
+$('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if(!b || b.classList.contains('on')) return; showView(b.dataset.view); resetView(b.dataset.view); });   // shown first: a hidden box can't be scrolled to the top
 
 /* =====================================================================
    貼文
@@ -1224,8 +1224,10 @@ document.addEventListener('paste', e => {   // pictures pasted anywhere: into th
 const thumbs = $('#thumbs');
 let dg = null;   // drag state: a mouse drags after 5px, a finger needs a 330ms long-press first
 thumbs.addEventListener('contextmenu', e => { if(e.target.closest('.thumb')) e.preventDefault(); });
+let dgEnd = 0;
 thumbs.addEventListener('click', e => {
-  const x = e.target.closest('[data-x]'); if(!x) return;
+  const x = e.target.closest('[data-x]'), t = e.target.closest('.thumb');
+  if(!x){ if(t && Date.now() - dgEnd > 300){ const list = $$('.thumb img', thumbs); openLb(list, list.indexOf(t.querySelector('img'))); } return; }   // tap a picture: the viewer
   const gone = cur.images.find(m => m.id === x.dataset.x); if(gone?.path) postSaver.dropFiles([gone.path]);
   cur.images = cur.images.filter(m => m !== gone); touchPost(); renderMedia();
 });
@@ -1259,7 +1261,7 @@ window.addEventListener('pointermove', e => {
 function endDrag(){
   if(!dg) return; clearTimeout(dg.timer);
   const st = dg; dg = null; if(!st.active) return;
-  st.ghost.remove(); st.el.classList.remove('dragging');
+  dgEnd = Date.now(); st.ghost.remove(); st.el.classList.remove('dragging');
   const order = $$('.thumb', thumbs).map(t => t.dataset.id);
   cur.images.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   touchPost(); renderMedia();

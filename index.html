@@ -2,7 +2,7 @@
 <html lang="zh-Hant" data-mode="light">
 <head>
 <meta charset="utf-8">
-<meta name="pn-build" content="1795918844">
+<meta name="pn-build" content="1796085091">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <style>body{margin:0}img{max-width:100%}html,body{overscroll-behavior:none}html body .app{position:fixed;inset:0}html .topbar{padding-top:max(10px,env(safe-area-inset-top))}html .main{padding-bottom:max(12px,env(safe-area-inset-bottom))}</style>
 <link rel="manifest" href="manifest.json">
@@ -811,8 +811,12 @@ function fallbackCopy(t){
   const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
   document.body.appendChild(ta); ta.select(); let ok = false; try{ ok = document.execCommand('copy'); }catch(e){} ta.remove(); return ok;
 }
+/* text pasted from AI chats / web pages can carry invisible characters (zero-width spaces, odd no-break spaces):
+   they go, so captions copied out are plain text. The emoji joiner (U+200D) and the full-width space stay. */
+const plainText = t => t.replace(/[\u200B\u200C\u2060\uFEFF\u00AD\u180E]/g, '').replace(/[\u00A0\u2000-\u200A\u202F\u205F]/g, ' ');
 async function copyText(t){
   if(!t?.trim()){ toast('這篇還沒有文案'); return; }
+  t = plainText(t);
   try{ await navigator.clipboard.writeText(t); toast('文案已複製'); }
   catch(e){ toast(fallbackCopy(t) ? '文案已複製' : '無法自動複製，請按 ⌘C / Ctrl+C'); }
 }
@@ -1161,6 +1165,10 @@ $('#datePop').addEventListener('click', e => {
 });
 const capHist = { list:[], prev:'', at:0 };
 const capReset = () => { capHist.list = []; capHist.prev = cur?.caption || ''; capHist.at = 0; $('#capUndo').classList.add('off'); };
+$('#caption').addEventListener('paste', e => {   // pasted text comes in already cleaned
+  const t = e.clipboardData?.getData('text/plain'); if(!t || plainText(t) === t) return;
+  e.preventDefault(); document.execCommand('insertText', false, plainText(t));
+});
 $('#caption').addEventListener('input', e => {
   if(Date.now() - capHist.at > 900){ capHist.list.push(capHist.prev); if(capHist.list.length > 60) capHist.list.shift(); }
   capHist.at = Date.now(); capHist.prev = e.target.value; $('#capUndo').classList.remove('off');

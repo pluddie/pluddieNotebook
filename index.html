@@ -2,7 +2,7 @@
 <html lang="zh-Hant" data-mode="light">
 <head>
 <meta charset="utf-8">
-<meta name="pn-build" content="1796085091">
+<meta name="pn-build" content="1796868266">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <style>body{margin:0}img{max-width:100%}html,body{overscroll-behavior:none}html body .app{position:fixed;inset:0}html .topbar{padding-top:max(10px,env(safe-area-inset-top))}html .main{padding-bottom:max(12px,env(safe-area-inset-bottom))}</style>
 <link rel="manifest" href="manifest.json">
@@ -897,14 +897,67 @@ const noteToRow = n => ({ id:n.id, title:n.title, category:n.category, pinned:n.
 const noteFromRow = r => ({ id:r.id, title:r.title, category:r.category, pinned:r.pinned, html:r.html, createdAt:r.created_at, updatedAt:r.updated_at });
 const postToRow = d => ({ id:d.id, title:d.title, pinned:d.pinned, date:d.date, kind:d.kind || 'post', caption:d.caption, images:d.images.filter(i => i.path).map(i => ({ id:i.id, path:i.path })), created_at:d.createdAt, updated_at:d.updatedAt });
 const postFromRow = r => ({ id:r.id, title:r.title, pinned:r.pinned, date:r.date, kind:r.kind || 'post', caption:r.caption, images:(r.images || []).map(i => ({ id:i.id, path:i.path, src:'' })), createdAt:r.created_at, updatedAt:r.updated_at });
+/* Sync between devices. Every row carries updated_at; `base` remembers, per row, the updated_at this device last saw in the cloud.
+   - pulling: when the app comes to the front, the network returns, and every minute on screen, only rows whose updated_at moved are fetched
+   - pushing: before a row is written, its cloud updated_at is checked; if another device changed it meanwhile, that version is kept as a copy
+   - offline / failed: edits stay queued (also across a reload: queue + data are kept on this device) and retry by themselves */
 const Cloud = {
-  sb:null, user:null, failed:false, noKind:false, pending:false,
-  cacheSoon(now){   // this device keeps a copy of the cloud data, shown instantly on the next start
-    if(!this.user) return; clearTimeout(this.cacheT);
-    const uid = this.user.id;
-    this.cacheT = setTimeout(() => { if(this.user?.id === uid) Store.set('cloud:' + uid, { notes, posts }); }, now ? 0 : 800);   // not after signing out
+  sb:null, user:null, failed:false, noKind:false, pending:false, loaded:false, refreshing:false, retry:0, pulledAt:0, syncedAt:0,
+  base:new Map(), key:(table, id) => table + ':' + id,
+  cacheSoon(now){   // this device keeps a copy of the cloud data (and what it last saw there), shown instantly on the next start
+    const uid = this.user?.id || lsGet('pn-uid'); if(!uid) return; clearTimeout(this.cacheT);
+    this.cacheT = setTimeout(() => { if((this.user?.id || lsGet('pn-uid')) === uid) Store.set('cloud:' + uid, { notes, posts, base:[...this.base] }); }, now ? 0 : 1500);   // not after signing out
   },
-  get on(){ return !!this.user && !this.failed; },
+  mark(table, list){ list.forEach(x => this.base.set(this.key(table, x.id), x.updatedAt)); },
+  ok(){ const was = this.failed; this.failed = false; this.retry = 0; this.syncedAt = Date.now(); if(was) toast('已重新連上雲端，資料已同步'); renderAccount(); },
+  down(){ if(!this.failed) toast('連不上雲端：修改會先存在這台裝置，連上後自動上傳'); this.failed = true; renderAccount(); },
+  async signImages(list){   // picture links for posts: reuse ones this device already has (good for 6 more days), sign the rest
+    const known = new Map(posts.flatMap(d => d.images).filter(i => i.path && i.src && i.exp > Date.now()).map(i => [i.path, i]));
+    const need = [];
+    list.forEach(d => d.images.forEach(i => { const k = known.get(i.path); if(k){ i.src = k.src; i.exp = k.exp; } else if(i.path && !i.src) need.push(i); }));
+    if(!need.length) return;
+    const { data } = await this.sb.storage.from(BUCKET).createSignedUrls([...new Set(need.map(i => i.path))], 60 * 60 * 24 * 7);
+    const url = new Map((data || []).map(x => [x.path, x.signedUrl])), exp = Date.now() + 6 * 864e5;
+    need.forEach(i => { i.src = url.get(i.path) || ''; i.exp = exp; });
+  },
+  async clashes(table, ids, local){   // rows another device changed since this device last saw them: id → that device's full row
+    const out = new Map(); if(!ids.length) return out;
+    const { data, error } = await this.sb.from(table).select('id,updated_at').in('id', ids); if(error) throw error;
+    const hit = data.filter(r => { const b = this.base.get(this.key(table, r.id)); return b === undefined ? r.updated_at > (local.get(r.id)?.updatedAt ?? Infinity) : r.updated_at !== b; }).map(r => r.id);
+    if(hit.length){ const { data:full, error:e2 } = await this.sb.from(table).select('*').in('id', hit); if(e2) throw e2; full.forEach(r => out.set(r.id, r)); }
+    return out;
+  },
+  async refresh(){   // bring this device up to date: a light id + time check, then only the rows that changed elsewhere
+    if(!this.user || this.pending || this.refreshing || Date.now() - this.pulledAt < 3000) return;
+    this.refreshing = true; this.pulledAt = Date.now();
+    try{
+      if(!this.loaded){ await syncCloud(true); return; }   // never reached the cloud since the app opened
+      await saveAll();
+      const res = await Promise.all(['notes', 'posts'].map(t => this.sb.from(t).select('id,updated_at')));
+      const bad = res.find(r => r.error); if(bad) throw bad.error;
+      const touched = new Set();
+      for(const [i, table] of ['notes', 'posts'].entries()){
+        const { changed, removed } = (table === 'notes' ? noteSaver : postSaver).queued, here = new Set(res[i].data.map(r => r.id));
+        const ids = res[i].data.filter(r => this.base.get(this.key(table, r.id)) !== r.updated_at && !changed.has(r.id) && !removed.has(r.id)).map(r => r.id);
+        const list = table === 'notes' ? notes : posts;
+        const gone = list.filter(x => !here.has(x.id) && this.base.has(this.key(table, x.id)) && !changed.has(x.id)).map(x => x.id);   // deleted on another device
+        if(!ids.length && !gone.length) continue;
+        let fresh = [];
+        if(ids.length){ const { data, error } = await this.sb.from(table).select('*').in('id', ids); if(error) throw error; fresh = data.map(table === 'notes' ? noteFromRow : postFromRow); }
+        if(table === 'posts') await this.signImages(fresh);
+        fresh.forEach(x => {
+          this.base.set(this.key(table, x.id), x.updatedAt);
+          if(x.id === SETTINGS_ID) return applySettings(x.html);
+          const k = list.findIndex(y => y.id === x.id); if(k >= 0) list[k] = x; else list.push(x);
+          touched.add(x.id);
+        });
+        gone.forEach(id => { this.base.delete(this.key(table, id)); const k = list.findIndex(y => y.id === id); if(k >= 0) list.splice(k, 1); touched.add(id); });
+      }
+      if(touched.size){ normalize(); refreshViews(touched); this.cacheSoon(); }
+      this.ok();
+    }catch(e){ this.down(); }
+    finally{ this.refreshing = false; }
+  },
   async init(){
     const cfg = window.PN_CONFIG;
     if(!cfg?.supabaseUrl || !cfg?.supabaseKey || !window.supabase) return;
@@ -917,19 +970,13 @@ const Cloud = {
       setTimeout(loadData);   // never await Supabase calls inside this callback
     });
   },
-  async load(){
+  async load(){   // everything (on opening / signing in)
     const [n, p] = await Promise.all([this.sb.from('notes').select('*'), this.sb.from('posts').select('*')]);
     if(n.error || p.error) throw n.error || p.error;
-    const posts = p.data.map(postFromRow);
-    const paths = posts.flatMap(d => d.images.map(i => i.path));
-    if(paths.length){
-      const { data } = await this.sb.storage.from(BUCKET).createSignedUrls(paths, 60 * 60 * 24 * 7);
-      const url = new Map((data || []).map(x => [x.path, x.signedUrl]));
-      posts.forEach(d => d.images.forEach(i => { i.src = url.get(i.path) || ''; }));
-    }
-    const notes = n.data.map(noteFromRow), si = notes.findIndex(x => x.id === SETTINGS_ID);
-    if(si >= 0){ applySettings(notes[si].html); notes.splice(si, 1); }
-    return { notes, posts };
+    const ps = p.data.map(postFromRow); await this.signImages(ps);
+    const ns = n.data.map(noteFromRow), si = ns.findIndex(x => x.id === SETTINGS_ID);
+    if(si >= 0){ applySettings(ns[si].html); this.mark('notes', [ns[si]]); ns.splice(si, 1); }
+    return { notes:ns, posts:ps };
   },
   async uploadImages(post){   // new pictures are data: URLs until they have a file in Storage
     for(const im of post.images){
@@ -941,8 +988,8 @@ const Cloud = {
     }
   },
   pushSettings(){
-    if(!this.on) return; clearTimeout(this.setT);
-    this.setT = setTimeout(() => this.push('notes', [noteToRow({ id:SETTINGS_ID, title:'', category:'', pinned:false, html:JSON.stringify({ catOrder }), createdAt:0, updatedAt:Date.now() })], [], []).catch(() => {}), 800);
+    if(!this.user) return; clearTimeout(this.setT);
+    this.setT = setTimeout(() => { const row = { id:SETTINGS_ID, title:'', category:'', pinned:false, html:JSON.stringify({ catOrder }), createdAt:0, updatedAt:Date.now() }; this.push('notes', [noteToRow(row)], [], []).then(() => this.mark('notes', [row]), () => {}); }, 800);
   },
   async push(table, rows, removedIds, removedFiles){
     if(rows.length){
@@ -961,25 +1008,33 @@ const Cloud = {
 
 /* Saves by itself shortly after every edit (⌘S saves at once). Signed in: only changed rows go to Supabase. Otherwise: the whole list goes to this browser. */
 function makeSaver(kind, getList){
-  const changed = new Set(), removed = new Set(), files = new Set();
-  let t = null, running = Promise.resolve(true);
+  const changed = new Set(), removed = new Set(), files = new Set(), stamp = new Map();   // stamp: bumps on every edit, so an edit made while a save is on its way stays queued
+  let t = null, running = Promise.resolve(true), n = 0;
   const pending = () => changed.size + removed.size + files.size > 0;
-  const schedule = () => { clearTimeout(t); t = setTimeout(flush, 1200); };
+  const schedule = (ms = 1200) => { clearTimeout(t); t = setTimeout(flush, ms); };
   async function run(){
     let ok = true;
     if(Cloud.pending){ schedule(); return true; }   // the cloud is still loading: keep the changes queued
-    if(Cloud.on){
-      const ids = [...changed], del = [...removed], gone = [...files];
-      changed.clear(); removed.clear(); files.clear();
+    if(Cloud.user){
+      const ids = [...changed], del = [...removed], gone = [...files], sent = new Map(ids.map(id => [id, stamp.get(id)]));   // stays queued until the cloud has it
       try{
-        const rows = getList().filter(x => ids.includes(x.id));
+        const list = getList(), rows = list.filter(x => ids.includes(x.id)), fromRow = kind === 'posts' ? postFromRow : noteFromRow;
+        const clash = await Cloud.clashes(kind, [...rows.map(x => x.id), ...del], new Map(rows.map(x => [x.id, x])));
+        const keep = [...clash.values()].filter(r => rows.some(x => x.id === r.id)).map(r => ({ ...fromRow(r), id:uid(), pinned:false, title:`${r.title || (kind === 'notes' ? '未命名' : '')}（另一台裝置的版本）` }));
+        if(kind === 'posts') await Cloud.signImages(keep);
+        list.push(...keep); rows.push(...keep);   // edited here and on another device: this device's version stays, the other one is kept beside it
+        const delOk = del.filter(id => !clash.has(id));   // deleted here but changed elsewhere since: not deleted (the next pull brings it back)
         if(kind === 'posts') for(const d of rows) await Cloud.uploadImages(d);
-        await Cloud.push(kind, rows.map(kind === 'posts' ? postToRow : noteToRow), del, gone);
-        Cloud.cacheSoon();
+        const filesOk = gone.filter(p => !posts.some(d => d.images.some(i => i.path === p)));   // a picture a kept copy still shows stays
+        await Cloud.push(kind, rows.map(kind === 'posts' ? postToRow : noteToRow), delOk, filesOk);
+        Cloud.mark(kind, rows); delOk.forEach(id => Cloud.base.delete(Cloud.key(kind, id)));
+        if(keep.length){ toast(`有 ${keep.length} 篇在另一台裝置也改過：兩邊的版本都保留了（標題有「另一台裝置的版本」）`); kind === 'notes' ? renderNoteList() : renderPosts(); }
+        sent.forEach((v, id) => { if(stamp.get(id) === v) changed.delete(id); }); del.forEach(id => removed.delete(id)); gone.forEach(f => files.delete(f));
+        Cloud.ok(); Cloud.cacheSoon();
       }catch(e){
-        ok = false; ids.forEach(i => changed.add(i)); del.forEach(i => removed.add(i)); gone.forEach(f => files.add(f));
-        toast('雲端同步失敗，稍後按儲存再試一次');
+        ok = false; Cloud.down(); schedule(Math.min(60e3, 5e3 * 2 ** Cloud.retry++));   // tries again by itself: 5s, 10s, 20s … every minute
       }
+      persistQueue();
     } else {
       changed.clear(); removed.clear(); files.clear();
       ok = await Store.set(kind, getList());
@@ -988,11 +1043,12 @@ function makeSaver(kind, getList){
     return ok;
   }
   function flush(){ clearTimeout(t); running = running.then(run, run); return running; }   // one save at a time
+  function queued(){ schedule(); persistQueue(); Cloud.cacheSoon(); }   // kept on this device too, so a reload or a lost connection loses nothing
   return {
-    soon(id){ if(id){ changed.add(id); removed.delete(id); } schedule(); },
-    removed(id, paths = []){ changed.delete(id); removed.add(id); paths.forEach(p => files.add(p)); schedule(); },
-    dropFiles(paths){ paths.forEach(p => files.add(p)); schedule(); },
-    flush, get dirty(){ return pending(); }, get queued(){ return { changed, removed }; }
+    soon(id){ if(id){ changed.add(id); removed.delete(id); stamp.set(id, ++n); } queued(); },
+    removed(id, paths = []){ changed.delete(id); removed.add(id); paths.forEach(p => files.add(p)); queued(); },
+    dropFiles(paths){ paths.forEach(p => files.add(p)); queued(); },
+    flush, get dirty(){ return pending(); }, get queued(){ return { changed, removed, files }; }
   };
 }
 
@@ -1016,6 +1072,18 @@ $('#nav').addEventListener('click', e => { const b = e.target.closest('button');
 const MAX_IMG = 20;   // IG / Threads carousel limit
 let posts = [], cur = null;
 const postSaver = makeSaver('posts', () => posts);
+const QKEY = 'pn-queue';
+function persistQueue(){   // what still has to reach the cloud, kept across reloads (signed in only)
+  const id = Cloud.user?.id || lsGet('pn-uid'); if(!id) return;
+  const q = sv => { const { changed, removed, files } = sv.queued; return { c:[...changed], r:[...removed], f:[...files] }; };
+  lsSet(QKEY, JSON.stringify({ uid:id, notes:q(noteSaver), posts:q(postSaver) }));
+}
+function restoreQueue(uid){
+  try{
+    const q = JSON.parse(lsGet(QKEY) || 'null'); if(q?.uid !== uid) return;
+    [[noteSaver, q.notes], [postSaver, q.posts]].forEach(([sv, x]) => { x.c.forEach(id => sv.soon(id)); x.r.forEach(id => sv.removed(id)); if(x.f.length) sv.dropFiles(x.f); });
+  }catch(e){}
+}
 
 /* pinned, then upcoming (nearest date first), then undated, then already past (most recent first, greyed out) */
 const isPast = d => !!d.date && d.date < localISO(new Date());
@@ -1428,7 +1496,7 @@ function openNote(id, focusTitle){
   editor.innerHTML = curNote ? curNote.html : ''; $('#escroll').scrollTop = 0;   // always opens at the top
   if(curNote){   // older saves may hold stray colours, inline sizes or UI marks: tidy once, save if anything changed
     tidyColors(editor); migrateSizes(); $$('.' + UI_CLASS.join(',.'), editor).forEach(x => UI_CLASS.forEach(c => unmark(x, c)));
-    const h = noteHtml(); if(h !== curNote.html){ curNote.html = h; noteSaver.soon(curNote.id); }
+    curNote.html = noteHtml();   // kept here only: just opening a note never writes it to the cloud
   }
   $('#ntitle').value = curNote?.title || ''; $('#ncat').value = curNote?.category || '';
   $('#ntitle').disabled = $('#ncat').disabled = !curNote;
@@ -2944,20 +3012,31 @@ function rerenderAll(){ normalize(); resetUI(); }
 /* fresh cloud data arriving while the cached copy is on screen: swap it in without resetting the view;
    anything edited meanwhile (still queued to save) keeps the local version */
 function applyCloud(c){
-  const take = (local, remote, saver) => {
+  const take = (table, local, remote, saver) => {
     const { changed, removed } = saver.queued, mine = new Map(local.map(x => [x.id, x]));
+    Cloud.mark(table, remote.filter(x => !changed.has(x.id) && !removed.has(x.id)));   // a row still queued keeps what was seen before, so its push can tell if it changed elsewhere
     return remote.filter(x => !removed.has(x.id)).map(x => changed.has(x.id) && mine.get(x.id) || x)
       .concat(local.filter(x => changed.has(x.id) && !remote.some(r => r.id === x.id)));
   };
-  notes = take(notes, c.notes, noteSaver); posts = take(posts, c.posts, postSaver); normalize();
-  if(cur){ cur = posts.find(d => d.id === cur.id) || null; cur ? renderMedia() : closePost(); }   // also refreshes picture links
+  notes = take('notes', notes, c.notes, noteSaver); posts = take('posts', posts, c.posts, postSaver); normalize();
+  Cloud.loaded = true; refreshViews(null);
+  if(phone.matches) $('#notes').classList.remove('show-editor');
+}
+/* after new data arrived: the open post / note follow it unless they have unsaved edits; touched: the ids that changed (null: any) */
+function refreshViews(touched){
+  const hit = id => !touched || touched.has(id);
+  if(cur){
+    const d = posts.find(x => x.id === cur.id);
+    if(!d) closePost();
+    else if(hit(d.id) && !postSaver.queued.changed.has(d.id) && !$('#postEdit').contains(document.activeElement)){ const top = $('#postEdit').scrollTop; openPost(d.id); $('#postEdit').scrollTop = top; }
+    else { cur = d; renderMedia(); }   // also refreshes picture links
+  }
   if(curNote){
     const n = notes.find(x => x.id === curNote.id), shown = $('#notes').classList.contains('show-editor');
-    if(!n) openNote(firstNoteId());
-    else if(n.html !== curNote.html && !inFs() && document.activeElement !== editor){ openNote(n.id); if(!shown) $('#notes').classList.remove('show-editor'); }
+    if(!n){ openNote(firstNoteId()); if(!shown) $('#notes').classList.remove('show-editor'); }   // deleted elsewhere
+    else if(hit(n.id) && n.html !== curNote.html && !inFs() && !noteSaver.queued.changed.has(n.id)){ const top = $('#escroll').scrollTop; openNote(n.id); $('#escroll').scrollTop = top; if(!shown) $('#notes').classList.remove('show-editor'); }
     else curNote = n;
-  } else openNote(firstNoteId());
-  if(phone.matches) $('#notes').classList.remove('show-editor');
+  } else if(!touched) openNote(firstNoteId());
   renderPosts(); renderNoteList();
 }
 /* the first note in list order: first category's first note (pinned first), else the first uncategorized */
@@ -2980,6 +3059,7 @@ let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if(document.hidden){ hiddenAt = Date.now(); if(Cloud.user && !Cloud.pending) Cloud.cacheSoon(true); return; }
   if(hiddenAt && Date.now() - hiddenAt > 10 * 60e3 && !inFs()) resetUI();   // back after 10+ minutes: start fresh (an open edit is kept)
+  pull();   // and catch up with other devices
 });
 async function replaceAll(n, d, msg){
   notes.forEach(x => noteSaver.removed(x.id));
@@ -3020,7 +3100,10 @@ function renderAccount(){
   $('#acctIn').hidden = !Cloud.user; $('#acctOut').hidden = !!Cloud.user;
   const fixed = window.PN_CONFIG?.email;   // config.js may name the account, then only the password is asked
   if(fixed){ $('#acctEmail').value = String(fixed).trim(); $('#acctEmail').hidden = true; }
-  if(Cloud.user) $('#acctMail').textContent = Cloud.failed ? '連不上雲端' : `已同步・${Cloud.user.email}`;
+  if(Cloud.user){
+    const n = [noteSaver, postSaver].reduce((a, sv) => a + sv.queued.changed.size + sv.queued.removed.size, 0), at = Cloud.syncedAt ? new Date(Cloud.syncedAt).toTimeString().slice(0, 5) + ' ' : '';
+    $('#acctMail').textContent = Cloud.failed ? `離線中・${n ? n + ' 筆等連上後上傳' : '連上後自動同步'}` : `已同步 ${at}・${Cloud.user.email}`;
+  }
 }
 $('#acctOut').addEventListener('submit', async e => {
   e.preventDefault();
@@ -3153,18 +3236,18 @@ async function syncCloud(soft){
   try{
     const c = await Cloud.load();
     if(soft){ Cloud.pending = false; applyCloud(c); }
-    else if(c.notes.length || c.posts.length){ notes = c.notes; posts = c.posts; rerenderAll(); }
+    else if(c.notes.length || c.posts.length){ Cloud.base = new Map(); Cloud.mark('notes', c.notes); Cloud.mark('posts', c.posts); notes = c.notes; posts = c.posts; Cloud.loaded = true; rerenderAll(); }
     else if(notes.length || posts.length){   // first sign-in: move what this device has into the cloud
       rerenderAll(); notes.forEach(x => noteSaver.soon(x.id)); posts.forEach(x => postSaver.soon(x.id));
-      await saveAll(); Cloud.pushSettings();
+      Cloud.loaded = true; await saveAll(); Cloud.pushSettings();
       toast('已把這台裝置的資料上傳到雲端');
-    } else rerenderAll();
-    Cloud.cacheSoon(true);
-  }catch(e){ Cloud.failed = true; toast('連不上雲端，先顯示這台裝置的資料'); if(!soft) rerenderAll(); }
+    } else { Cloud.loaded = true; rerenderAll(); }
+    Cloud.ok(); Cloud.cacheSoon(true);
+  }catch(e){ Cloud.down(); if(!soft) rerenderAll(); }
   Cloud.pending = false; renderAccount();
 }
 async function loadData(){   // after signing in / out
-  const l = await loadLocal(); notes = l.notes; posts = l.posts;
+  const l = await loadLocal(); notes = l.notes; posts = l.posts; Cloud.loaded = false; Cloud.base = new Map();
   await syncCloud(false);
   if(!Cloud.user) rerenderAll();
 }
@@ -3180,7 +3263,7 @@ const scriptReady = (id, ready) => new Promise(res => {   // the Supabase librar
   await Store.init();
   /* show something right away: last session's cloud copy (signed in) or this device's data */
   const uid = lsGet('pn-uid'), cached = uid ? await Store.get('cloud:' + uid) : null;
-  if(Array.isArray(cached?.notes)){ notes = cached.notes; posts = cached.posts; Cloud.pending = true; }
+  if(Array.isArray(cached?.notes)){ notes = cached.notes; posts = cached.posts; Cloud.base = new Map(cached.base || []); Cloud.pending = true; restoreQueue(uid); }   // edits that hadn't reached the cloud yet are still queued
   else { const l = await loadLocal(); notes = l.notes; posts = l.posts; }
   rerenderAll();
   requestAnimationFrame(() => $$('.seg').forEach(b => placeInd(b, true)));
@@ -3188,7 +3271,13 @@ const scriptReady = (id, ready) => new Promise(res => {   // the Supabase librar
   try{ await Cloud.init(); }catch(e){ Cloud.sb = null; }
   await syncCloud(Cloud.pending);
   setTimeout(checkUpdate, 3000);
+  setInterval(pull, 60e3);
 })();
+/* keep every open copy of the app current: when it comes back to the front, when the network returns, and every minute while on screen */
+function pull(){ if(!document.hidden) Cloud.refresh(); }
+window.addEventListener('focus', pull);
+window.addEventListener('online', () => { noteSaver.flush(); postSaver.flush(); pull(); });
+window.addEventListener('pagehide', () => { syncHtml(); persistQueue(); Cloud.cacheSoon(true); });   // closing / reloading: what isn't saved yet stays on this device
 })();
 </script>
 </body>

@@ -2,7 +2,7 @@
 <html lang="zh-Hant" data-mode="light">
 <head>
 <meta charset="utf-8">
-<meta name="pn-build" content="1796871792">
+<meta name="pn-build" content="1796873113">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <style>body{margin:0}img{max-width:100%}html,body{overscroll-behavior:none}html body .app{position:fixed;inset:0}html .topbar{padding-top:max(10px,env(safe-area-inset-top))}html .main{padding-bottom:max(12px,env(safe-area-inset-bottom))}</style>
 <link rel="manifest" href="manifest.json">
@@ -121,17 +121,21 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 #editor,#caption,#grid,#pgrid,#thumbs{zoom:var(--cz,1)}   /* 內容大小: only what you wrote / posted scales, never the bars */
 #wgrid,#kboard{zoom:var(--cz,1)}
 /* 週計劃 (one wide card: a column per weekday) and 待辦 (boards on the left, a kanban on the right) */
-.wsub{font-size:12px;color:var(--ebar-ink);opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wk{flex:1;min-height:0}
 .wtitle{flex:none;padding:0 4px}
 .wgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;padding:10px;overflow-x:auto}
 .wcol,.kcol{min-height:0;display:flex;flex-direction:column;background:var(--s2);border-radius:12px}
 .wcol header,.kcol header{display:flex;align-items:baseline;gap:6px;padding:10px 12px 6px;flex:none;min-width:0}
 .wcol header b,.kcol header b{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wcol header span{font-size:11.5px;color:var(--muted)}
-.wcol header em,.kcol header em{font-style:normal;margin-left:auto;font-size:11px;font-weight:600;color:var(--faint);font-variant-numeric:tabular-nums}
+.wcol header{justify-content:center}
+.wcol header b{letter-spacing:.06em}
+.wcol .kadd{text-align:center}
+.wcol .kcard{height:76px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}   /* one height for every card */
+.wcol .kcard b{flex:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wcol .kcard .ktime{align-self:flex-start;flex:none}
+.wcol .kcard p{-webkit-line-clamp:1;flex:none}.wcol header em,.kcol header em{font-style:normal;margin-left:auto;font-size:11px;font-weight:600;color:var(--faint);font-variant-numeric:tabular-nums}
 .wcol.today{background:var(--acc-soft)}
-.wcol.today header b,.wcol.today header span{color:var(--acc-text)}
+.wcol.today header b{color:var(--acc-text)}
 .klist{flex:1;min-height:28px;overflow-y:auto;padding:2px 8px 4px;display:flex;flex-direction:column;gap:6px}
 .kcard{flex:none;background:var(--s1);border-radius:10px;padding:8px 10px;box-shadow:0 1px 2px rgba(0,0,0,.07);cursor:var(--cursor-hot);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;overflow-wrap:anywhere}
 .kcard:hover{background:linear-gradient(var(--hover),var(--hover)),var(--s1)}
@@ -152,8 +156,6 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .kx{width:22px;height:22px;flex:none;border-radius:50%;color:var(--faint);font-size:16px;line-height:1;align-self:center}
 .kx:hover{background:var(--danger-soft);color:var(--danger)}
 @media (hover:hover){.kx{opacity:0}.kcol:hover .kx{opacity:1}}
-.kcol.knew{flex:none;align-self:flex-start;padding:10px 14px;white-space:nowrap;color:var(--muted);font-weight:600;font-size:12.5px;background:transparent;box-shadow:inset 0 0 0 1.5px var(--s3)}
-.kcol.knew:hover{background:var(--hover);color:var(--fg)}
 .ipop{position:fixed;inset:0;z-index:650;background:rgba(0,0,0,.28);display:grid;place-items:center;padding:16px;animation:fadein .15s var(--ease) both}
 .ibox{width:min(440px,100%);box-sizing:border-box;background:var(--float);border-radius:16px;box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:10px;margin:0}
 .ibox input,.ibox select,.ibox textarea{width:100%;box-sizing:border-box;border:0;background:var(--s2);color:var(--fg);border-radius:9px;padding:9px 11px;font:13px var(--font);outline:none}
@@ -161,6 +163,7 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 #iTitle{font-size:15px;font-weight:600}
 .irow{display:flex;gap:8px}
 .irow label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.irow [hidden]{display:none}
 #iNote{min-height:120px;resize:vertical;line-height:1.5}
 .iacts{display:flex;gap:8px;align-items:center}
 .iacts span{flex:1}
@@ -553,9 +556,16 @@ body.dock-on .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   .split{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
   .notes .ecol,.notes.show-editor .nlist,.posts .pcol,.posts.editing .pside,.todo .tcol,.todo.show-board .tlist{display:none}
   .notes.show-editor .ecol,.posts.editing .pcol,.todo.show-board .tcol{display:flex}
-  .wsub{display:none}
-  .wgrid{display:flex;scroll-snap-type:x mandatory;padding:8px}   /* phones: a day at a time, swipe sideways */
-  .wcol{flex:0 0 82%;scroll-snap-align:center}
+  .wgrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:6px}   /* phones: Mon–Fri side by side */
+  .wcol:first-child,.wcol:last-child{display:none}
+  .wcol header{padding:8px 2px 4px}
+  .wcol header b{font-size:12px}
+  .wcol .klist{padding:2px 3px 4px;gap:4px}
+  .wcol .kcard{height:84px;padding:6px 6px;border-radius:8px}
+  .wcol .kcard b{font-size:12px;line-height:1.35;-webkit-line-clamp:3}
+  .wcol .kcard p{display:none}
+  .wcol .ktime{font-size:10px;padding:0 4px}
+  .wcol .kadd{margin:2px 3px 6px;padding:6px 2px;font-size:12px}
   .kboard{scroll-snap-type:x mandatory;padding:8px}
   .kcol{flex:0 0 84%;max-width:none;scroll-snap-align:center}
   .kcard b{font-size:14.5px}
@@ -707,7 +717,7 @@ body.dock-on .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     <!-- ===== 備忘錄 ===== -->
     <section class="view" id="view-week" role="tabpanel" aria-labelledby="tab-week" hidden>
       <div class="ecol wk">
-        <div class="ebar"><span class="etitle wtitle">週計劃</span><span class="wsub">每週固定的任務・拖曳卡片可以換日子或排順序</span></div>
+        <div class="ebar"><span class="etitle wtitle">週計劃</span></div>
         <div class="wgrid" id="wgrid"></div>
       </div>
     </section>
@@ -716,15 +726,15 @@ body.dock-on .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
         <aside class="panel tlist">
           <div class="lhead">
             <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5" stroke-linecap="round"/></svg><input id="tsearch" type="search" placeholder="搜尋" aria-label="搜尋待辦"></label>
-            <button class="btn acc" id="newBoard" title="新增看板" aria-label="新增看板"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button class="btn acc" id="newBoard" title="新增類別" aria-label="新增類別"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
           </div>
           <div class="lbody" id="titems"></div>
         </aside>
         <div class="ecol tcol">
           <div class="ebar">
-            <button class="rbtn back" id="todoBack" title="返回看板列表" aria-label="返回看板列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-            <input class="etitle" id="tboard" type="text" placeholder="看板名稱" aria-label="看板名稱" autocomplete="off">
-            <button class="rbtn" id="delBoard" title="刪除這個看板" aria-label="刪除看板"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+            <button class="rbtn back" id="todoBack" title="返回類別列表" aria-label="返回類別列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <input class="etitle" id="tboard" type="text" placeholder="類別名稱" aria-label="類別名稱" autocomplete="off">
+            <button class="rbtn" id="delBoard" title="刪除這個類別" aria-label="刪除類別"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
           </div>
           <div class="kboard" id="kboard"></div>
         </div>
@@ -837,7 +847,7 @@ body.dock-on .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 <div class="ipop" id="itemPop" hidden><form class="ibox" id="itemForm" autocomplete="off">
   <input id="iTitle" placeholder="名稱" aria-label="名稱">
   <div class="irow" id="iWeek"><label>星期<select id="iDay"></select></label><label>時間（可不填）<input id="iTime" type="time"></label></div>
-  <div class="irow" id="iTodo"><label>狀態<select id="iCol"></select></label></div>
+  <div class="irow" id="iTodo"><label>類別<select id="iBoard"></select></label><label>狀態<select id="iCol"></select><input id="iNewCol" placeholder="新狀態的名稱" hidden></label></div>
   <textarea id="iNote" placeholder="備註（例如會議連結）" aria-label="備註"></textarea>
   <div class="iacts"><button type="button" id="iDel">刪除</button><span></span><button type="button" id="iCancel">取消</button><button type="submit" id="iSave">儲存</button></div>
 </form></div>
@@ -1160,7 +1170,7 @@ function showView(v){
 function resetView(v){   // a tab's default: posts → the grid, notes → the first note (the list on a phone)
   if(v === 'posts'){ if(cur) closePost(); $$('#gridView, #view-posts .lbody').forEach(x => { x.scrollTop = 0; }); }
   else if(v === 'notes'){ openNote(firstNoteId()); $('#notes').classList.remove('show-editor'); $('#nitems').scrollTop = 0; }
-  else if(v === 'week'){ renderWeek(); const g = $('#wgrid'), t = $('.wcol.today', g); g.scrollLeft = t ? g.scrollLeft + t.getBoundingClientRect().left - g.getBoundingClientRect().left - (g.clientWidth - t.offsetWidth) / 2 : 0; }   // phones: today in view
+  else if(v === 'week') renderWeek();
   else { curBoard = lsGet('pn-board') || ''; $('#tsearch').value = ''; renderTodo(); $('#todo').classList.remove('show-board'); }
 }
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if(!b || b.classList.contains('on')) return; showView(b.dataset.view); resetView(b.dataset.view); });   // shown first: a hidden box can't be scrolled to the top
@@ -3162,7 +3172,7 @@ function resetUI(){
    Cards open in one editor; drag a card to another day / column or to a new place in the list (a finger long-presses first).
    ===================================================================== */
 const DAYS = ['日', '一', '二', '三', '四', '五', '六'], DAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const DEFAULT_COLS = ['To do', 'In progress', 'Done'], DEFAULT_BOARD = '待辦事項';
+const DEFAULT_COLS = ['To do', 'In progress', 'Done'], DEFAULT_BOARD = 'Progress';
 let todoCfg = (() => { try{ return { boards:[], cols:{}, ...JSON.parse(lsGet('pn-todo') || '{}') }; }catch(e){ return { boards:[], cols:{} }; } })();   // board order + each board's columns, synced with the settings row
 const saveTodoCfg = fromCloud => { lsSet('pn-todo', JSON.stringify(todoCfg)); if(!fromCloud) Cloud.pushSettings(); };
 let curBoard = '';
@@ -3172,12 +3182,16 @@ const linkify = t => esc(t).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" 
 const cardHtml = x => `<div class="kcard" data-id="${x.id}">${x.time ? `<span class="ktime">${esc(x.time)}</span>` : ''}<b>${esc(x.title) || '<i>未命名</i>'}</b>${x.note.trim() ? `<p>${linkify(x.note.trim())}</p>` : ''}</div>`;
 function boards(){ const out = todoCfg.boards.slice(); kindOf('t').forEach(x => { if(!out.includes(x.board)) out.push(x.board); }); return out.length ? out : [DEFAULT_BOARD]; }
 const colsOf = b => todoCfg.cols[b]?.length ? todoCfg.cols[b] : DEFAULT_COLS;
-const renderPlans = () => { renderWeek(); renderTodo(); };
+const renderPlans = () => { migrateBoard(); renderWeek(); renderTodo(); };
+function migrateBoard(){   // the first default 類別 was called 待辦事項: it is Progress now
+  const old = '待辦事項';
+  if((todoCfg.boards.includes(old) || kindOf('t').some(x => x.board === old)) && !boards().includes(DEFAULT_BOARD)) renameBoard(old, DEFAULT_BOARD);
+}
 function renderWeek(){
   const today = new Date().getDay(), w = kindOf('w');
-  $('#wgrid').innerHTML = DAYS.map((d, i) => {
+  $('#wgrid').innerHTML = DAYS.map((_, i) => {
     const list = w.filter(x => x.day === i).sort(byOrder);
-    return `<section class="wcol${i === today ? ' today' : ''}"><header><b>${DAYS_EN[i]}</b><span>週${d}</span>${list.length ? `<em>${list.length}</em>` : ''}</header><div class="klist" data-day="${i}">${list.map(cardHtml).join('')}</div><button class="kadd" data-add="${i}">＋ 新增</button></section>`;
+    return `<section class="wcol${i === today ? ' today' : ''}"><header><b>${DAYS_EN[i].toUpperCase()}</b></header><div class="klist" data-day="${i}">${list.map(cardHtml).join('')}</div><button class="kadd" data-add="${i}">＋ 新增</button></section>`;
   }).join('');
 }
 function renderTodo(){
@@ -3186,13 +3200,13 @@ function renderTodo(){
   $('#titems').innerHTML = bs.filter(b => !q || b.toLowerCase().includes(q) || t.some(x => x.board === b && hit(x))).map(b => {
     const mine = t.filter(x => x.board === b), cols = colsOf(b), open = mine.filter(x => x.col !== cols[cols.length - 1]).length;
     return `<button class="nitem${b === curBoard ? ' on' : ''}" data-board="${esc(b)}"><b>${esc(b)}</b><span>${mine.length ? `${open} 項未完成・共 ${mine.length} 項` : '還沒有卡片'}</span></button>`;
-  }).join('') || '<div class="empty-note">找不到符合的看板</div>';
+  }).join('') || '<div class="empty-note">找不到符合的類別</div>';
   if(document.activeElement !== $('#tboard')) $('#tboard').value = curBoard;
   const cols = colsOf(curBoard), all = t.filter(x => x.board === curBoard), colOf = x => cols.includes(x.col) ? x.col : cols[0];
   $('#kboard').innerHTML = cols.map((c, i) => {
     const list = all.filter(x => colOf(x) === c).sort(byOrder), shown = list.filter(hit);
     return `<section class="kcol${i === cols.length - 1 ? ' last' : ''}"><header><b class="kname" data-col="${esc(c)}" title="雙擊改名">${esc(c)}</b><em>${list.length}</em>${!list.length && cols.length > 1 ? `<button class="kx" data-delcol="${esc(c)}" title="刪除這個欄位" aria-label="刪除欄位">×</button>` : ''}</header><div class="klist" data-col="${esc(c)}">${shown.map(cardHtml).join('')}</div><button class="kadd" data-addcol="${esc(c)}">＋ 新增卡片</button></section>`;
-  }).join('') + '<button class="kcol knew" id="addCol">＋ 新增欄位</button>';
+  }).join('');
 }
 /* the card editor */
 let editing = null;   // { x: the item (null while adding), kind: 'w' | 't' }
@@ -3203,21 +3217,37 @@ function openItem(id, preset = {}){
   $('#iWeek').hidden = kind !== 'w'; $('#iTodo').hidden = kind !== 't';
   $('#iTitle').value = x?.title || ''; $('#iNote').value = x?.note || '';
   if(kind === 'w'){ $('#iDay').value = String(x ? x.day : preset.day); $('#iTime').value = x?.time || ''; }
-  else { const cols = colsOf(x?.board || curBoard); $('#iCol').innerHTML = cols.map(c => `<option>${esc(c)}</option>`).join(''); $('#iCol').value = x ? (cols.includes(x.col) ? x.col : cols[0]) : preset.col; }
+  else { $('#iBoard').innerHTML = boards().map(b => `<option>${esc(b)}</option>`).join(''); $('#iBoard').value = x?.board || curBoard; fillCols(x ? x.col : preset.col); }
   const del = $('#iDel'); del.hidden = !x; del.classList.remove('armed'); del.textContent = '刪除';
   $('#itemPop').hidden = false; $('#iTitle').focus();
 }
+function fillCols(want){   // the 狀態 choices of the 類別 picked in the editor, plus a way to add one
+  const cols = colsOf($('#iBoard').value);
+  $('#iCol').innerHTML = cols.map(c => `<option>${esc(c)}</option>`).join('') + '<option value="__new">＋ 新增狀態…</option>';
+  $('#iCol').value = cols.includes(want) ? want : cols[0]; $('#iCol').hidden = false; $('#iNewCol').hidden = true; $('#iNewCol').value = '';
+}
+$('#iBoard').addEventListener('change', () => fillCols($('#iCol').value));
+$('#iCol').addEventListener('change', () => { if($('#iCol').value === '__new'){ $('#iCol').hidden = true; $('#iNewCol').hidden = false; $('#iNewCol').focus(); } });
+$('#iNewCol').addEventListener('keydown', e => { if(e.key === 'Escape'){ e.stopPropagation(); fillCols(''); } });
 function closeItem(){ $('#itemPop').hidden = true; editing = null; }
 function saveItem(){
   if(!editing) return;
   const { x, kind } = editing, title = $('#iTitle').value.trim(), note = plainText($('#iNote').value).replace(/\s+$/, '');
   if(!x && !title && !note){ closeItem(); return; }
   const now = Date.now(), it = x || { id:kind + ':' + uid(), createdAt:now };
-  const f = kind === 'w' ? { day:+$('#iDay').value, time:$('#iTime').value } : { board:x?.board || curBoard, col:$('#iCol').value };
-  const moved = !x || (kind === 'w' ? x.day !== f.day : x.col !== f.col);
+  let f;
+  if(kind === 'w') f = { day:+$('#iDay').value, time:$('#iTime').value };
+  else {
+    const board = $('#iBoard').value || curBoard, cols = colsOf(board), name = $('#iNewCol').value.replace(/\s+/g, ' ').trim();
+    let col = $('#iCol').hidden ? name : $('#iCol').value;
+    if($('#iCol').hidden){ if(!name) col = cols[0]; else if(!cols.includes(name)) setCols([...cols.slice(0, -1), name, cols[cols.length - 1]], board); }   // a new 狀態 goes in before the last one, which counts as done
+    f = { board, col };
+  }
+  const moved = !x || (kind === 'w' ? x.day !== f.day : x.col !== f.col || x.board !== f.board);
   Object.assign(it, { title, note, ...f, updatedAt:now });
   if(moved) it.order = Math.max(-1, ...kindOf(kind).filter(y => y !== it && (kind === 'w' ? y.day === it.day : y.board === it.board && y.col === it.col)).map(y => y.order)) + 1;   // goes to the end of its list
-  if(!x){ items.push(it); if(kind === 't' && !todoCfg.boards.includes(it.board)){ todoCfg.boards = boards(); saveTodoCfg(); } }
+  if(!x) items.push(it);
+  if(kind === 't' && !todoCfg.boards.includes(it.board)){ todoCfg.boards = boards(); saveTodoCfg(); }
   itemSaver.soon(it.id); closeItem(); renderPlans();
 }
 $('#itemForm').addEventListener('submit', e => { e.preventDefault(); saveItem(); });
@@ -3242,7 +3272,6 @@ $('#kboard').addEventListener('click', e => {
   if(Date.now() - kdEnd < 120 || e.target.closest('a')) return;   // the click that ends a drag
   const a = e.target.closest('[data-addcol]'); if(a) return openItem(null, { kind:'t', col:a.dataset.addcol });
   const d = e.target.closest('[data-delcol]'); if(d){ setCols(colsOf(curBoard).filter(c => c !== d.dataset.delcol)); return renderTodo(); }
-  if(e.target.closest('#addCol')){ const cols = colsOf(curBoard); let n = '新欄位', k = 2; while(cols.includes(n)) n = `新欄位 ${k++}`; setCols([...cols.slice(0, -1), n, cols[cols.length - 1]]); renderTodo(); return renameCol($$('#kboard .kname')[cols.length - 1]); }   // in before the last column, which counts as done
   const c = e.target.closest('.kcard'); if(c) openItem(c.dataset.id);
 });
 $('#kboard').addEventListener('dblclick', e => { const n = e.target.closest('.kname'); if(n) renameCol(n); });
@@ -3250,29 +3279,33 @@ $('#titems').addEventListener('click', e => { const b = e.target.closest('[data-
 $('#todoBack').addEventListener('click', () => $('#todo').classList.remove('show-board'));
 $('#tsearch').addEventListener('input', renderTodo);
 $('#newBoard').addEventListener('click', () => {
-  const bs = boards(); let n = '新看板', k = 2; while(bs.includes(n)) n = `新看板 ${k++}`;
+  const bs = boards(); let n = '新類別', k = 2; while(bs.includes(n)) n = `新類別 ${k++}`;
   todoCfg.boards = [...bs, n]; saveTodoCfg(); curBoard = n; lsSet('pn-board', n); $('#tsearch').value = '';
   renderTodo(); $('#todo').classList.add('show-board'); $('#tboard').focus(); $('#tboard').select();
 });
 $('#tboard').addEventListener('keydown', e => { if(e.key === 'Enter' && !imeBusy(e)) e.target.blur(); else if(e.key === 'Escape'){ e.target.value = curBoard; e.target.blur(); } });
-$('#tboard').addEventListener('change', () => {   // rename the board: its cards and columns move along
+$('#tboard').addEventListener('change', () => {
   const name = $('#tboard').value.replace(/\s+/g, ' ').trim(), old = curBoard;
   if(!name || name === old){ $('#tboard').value = old; return; }
-  if(boards().includes(name)){ toast('已經有同名的看板'); $('#tboard').value = old; return; }
+  if(boards().includes(name)){ toast('已經有同名的類別'); $('#tboard').value = old; return; }
+  renameBoard(old, name); renderTodo();
+});
+function renameBoard(old, name){   // a 類別's cards and 狀態 move along
   todoCfg.boards = boards().map(b => b === old ? name : b);
   if(todoCfg.cols[old]){ todoCfg.cols[name] = todoCfg.cols[old]; delete todoCfg.cols[old]; }
   kindOf('t').forEach(x => { if(x.board === old){ x.board = name; x.updatedAt = Date.now(); itemSaver.soon(x.id); } });
-  curBoard = name; lsSet('pn-board', name); saveTodoCfg(); renderTodo();
-});
+  if(curBoard === old){ curBoard = name; lsSet('pn-board', name); }
+  saveTodoCfg();
+}
 $('#delBoard').addEventListener('click', e => {
   const b = e.currentTarget, old = curBoard;
-  if(!b.classList.contains('armed')){ b.classList.add('armed'); toast(`再按一次刪除看板「${old}」和裡面的卡片`); setTimeout(() => b.classList.remove('armed'), 3000); return; }
+  if(!b.classList.contains('armed')){ b.classList.add('armed'); toast(`再按一次刪除類別「${old}」和裡面的卡片`); setTimeout(() => b.classList.remove('armed'), 3000); return; }
   b.classList.remove('armed');
   kindOf('t').filter(x => x.board === old).forEach(x => itemSaver.removed(x.id)); items = items.filter(x => !(x.id[0] === 't' && x.board === old));
   todoCfg.boards = boards().filter(x => x !== old); delete todoCfg.cols[old]; saveTodoCfg();
-  curBoard = ''; renderTodo(); $('#todo').classList.remove('show-board'); toast(`已刪除看板「${old}」`);
+  curBoard = ''; renderTodo(); $('#todo').classList.remove('show-board'); toast(`已刪除類別「${old}」`);
 });
-function setCols(list){ todoCfg.cols[curBoard] = list; if(!todoCfg.boards.includes(curBoard)) todoCfg.boards = boards(); saveTodoCfg(); }
+function setCols(list, board = curBoard){ todoCfg.cols[board] = list; if(!todoCfg.boards.includes(board)) todoCfg.boards = boards(); saveTodoCfg(); }
 function renameCol(el){   // double-click a column name to rename it; its cards follow
   if(!el) return; el.contentEditable = 'true'; el.focus(); selectIn(el);
   let done = false;

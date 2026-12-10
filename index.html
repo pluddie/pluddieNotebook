@@ -2,7 +2,7 @@
 <html lang="zh-Hant" data-mode="light">
 <head>
 <meta charset="utf-8">
-<meta name="pn-build" content="1796873113">
+<meta name="pn-build" content="1796874440">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <style>body{margin:0}img{max-width:100%}html,body{overscroll-behavior:none}html body .app{position:fixed;inset:0}html .topbar{padding-top:max(10px,env(safe-area-inset-top))}html .main{padding-bottom:max(12px,env(safe-area-inset-bottom))}</style>
 <link rel="manifest" href="manifest.json">
@@ -734,7 +734,7 @@ body.dock-on .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
           <div class="ebar">
             <button class="rbtn back" id="todoBack" title="返回類別列表" aria-label="返回類別列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
             <input class="etitle" id="tboard" type="text" placeholder="類別名稱" aria-label="類別名稱" autocomplete="off">
-            <button class="rbtn" id="delBoard" title="刪除這個類別" aria-label="刪除類別"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+            <button class="rbtn" id="pinBoard" title="釘選到列表上方" aria-label="釘選"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 5 4 4H6l4-4z"/><path d="M12 13v7"/></svg></button>
           </div>
           <div class="kboard" id="kboard"></div>
         </div>
@@ -865,7 +865,7 @@ body.dock-on .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
    ===================================================================== */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+const newId = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse = matchMedia('(pointer:coarse)'), phone = matchMedia('(max-width:760px)');
@@ -949,7 +949,7 @@ function parseDate(s){ if(!s) return null; const [y, m, d] = s.split('-').map(Nu
 function dateLabel(s){ const d = parseDate(s); return d ? `${d.getMonth()+1}/${d.getDate()}（${WEEK[d.getDay()]}）` : ''; }
 function dayDiff(s){ const d = parseDate(s); if(!d) return null; const t = new Date(); t.setHours(0,0,0,0); return Math.round((d - t) / 864e5); }
 function relDay(s){ const n = dayDiff(s); if(n == null) return ''; return n === 0 ? '今天' : n === 1 ? '明天' : n === -1 ? '昨天' : n > 0 ? `${n} 天後` : `已過 ${-n} 天`; }
-const row = (id, inner, cls = '') => `<div class="row"><button class="row-del" data-del="${id}" aria-label="刪除" tabindex="-1">${ICON.trash}</button><button class="nitem ${cls}" data-id="${id}">${inner}</button></div>`;
+const listRow = (id, inner, cls = '') => `<div class="row"><button class="row-del" data-del="${id}" aria-label="刪除" tabindex="-1">${ICON.trash}</button><button class="nitem ${cls}" data-id="${id}">${inner}</button></div>`;
 const byPinThenRecent = (a, b) => (!!b.pinned - !!a.pinned) || (b.updatedAt - a.updatedAt);
 
 const ICON = {
@@ -1127,7 +1127,7 @@ function makeSaver(kind, getList, table = kind, toRow = kind === 'posts' ? postT
       try{
         const list = getList(), rows = list.filter(x => ids.includes(x.id));
         const clash = await Cloud.clashes(table, [...rows.map(x => x.id), ...del], new Map(rows.map(x => [x.id, x])));
-        const keep = [...clash.values()].filter(r => rows.some(x => x.id === r.id)).map(r => ({ ...fromRow(r), id:(kind === 'items' ? r.id.slice(0, 2) : '') + uid(), pinned:false, title:`${r.title || (kind === 'posts' ? '' : '未命名')}（另一台裝置的版本）` }));
+        const keep = [...clash.values()].filter(r => rows.some(x => x.id === r.id)).map(r => ({ ...fromRow(r), id:(kind === 'items' ? r.id.slice(0, 2) : '') + newId(), pinned:false, title:`${r.title || (kind === 'posts' ? '' : '未命名')}（另一台裝置的版本）` }));
         if(kind === 'posts') await Cloud.signImages(keep);
         list.push(...keep); rows.push(...keep);   // edited here and on another device: this device's version stays, the other one is kept beside it
         const delOk = del.filter(id => !clash.has(id));   // deleted here but changed elsewhere since: not deleted (the next pull brings it back)
@@ -1223,7 +1223,7 @@ function renderCalendar(){   // month calendar with post dates filled in
 }
 function renderPostList(list){   // the same posts as the grid, as a list (the only view on phones)
   $('#plistLabel').textContent = dayFilter ? `${dateLabel(dayFilter)} 的貼文` : '全部貼文';
-  $('#plist').innerHTML = list.length ? list.map(d => row(d.id, `<b>${d.pinned ? ICON.pin : ''}${d.kind === 'reels' ? '<i class="ktag">Reels</i>' : ''}${esc(postName(d))}</b><span><em>${d.date ? dateLabel(d.date) : '未排日期'}</em>${esc(d.caption.trim().split('\n')[d.title.trim() ? 0 : 1] || '沒有文案')}</span>`, (d === cur ? 'on ' : '') + (isPast(d) ? 'past' : ''))).join('')
+  $('#plist').innerHTML = list.length ? list.map(d => listRow(d.id, `<b>${d.pinned ? ICON.pin : ''}${d.kind === 'reels' ? '<i class="ktag">Reels</i>' : ''}${esc(postName(d))}</b><span><em>${d.date ? dateLabel(d.date) : '未排日期'}</em>${esc(d.caption.trim().split('\n')[d.title.trim() ? 0 : 1] || '沒有文案')}</span>`, (d === cur ? 'on ' : '') + (isPast(d) ? 'past' : ''))).join('')
     : `<div class="empty-note">${posts.length ? '找不到符合的貼文' : '還沒有貼文，按 + 新增'}</div>`;
 }
 function renderPosts(){
@@ -1275,7 +1275,7 @@ $('#pgrid').addEventListener('pointerdown', e => {
 $('#pgrid').addEventListener('pointermove', e => { if(lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 8){ clearTimeout(lp.t); lp = null; } });
 ['pointerup', 'pointercancel'].forEach(t => $('#pgrid').addEventListener(t, () => { if(lp){ clearTimeout(lp.t); lp = null; } }));
 $('#newPost').addEventListener('click', () => {
-  const now = Date.now(), d = { id:uid(), title:'', pinned:false, date:'', kind:'post', images:[], caption:'', createdAt:now, updatedAt:now };
+  const now = Date.now(), d = { id:newId(), title:'', pinned:false, date:'', kind:'post', images:[], caption:'', createdAt:now, updatedAt:now };
   posts.push(d); postSaver.soon(d.id); openPost(d.id); $('#ptitle').focus();
 });
 
@@ -1391,7 +1391,7 @@ async function addFiles(files){
   files = imageFiles(files); if(!files.length || !cur) return;
   const room = MAX_IMG - cur.images.length;
   if(files.length > room){ toast(`一篇最多 ${MAX_IMG} 張，多的沒有加入`); files = files.slice(0, Math.max(0, room)); }
-  for(const f of files){ try{ cur.images.push({ id:uid(), src: await readImage(f, 720) }); }catch(e){ toast('有一張圖讀不到，請換個格式'); } }
+  for(const f of files){ try{ cur.images.push({ id:newId(), src: await readImage(f, 720) }); }catch(e){ toast('有一張圖讀不到，請換個格式'); } }
   touchPost(); renderMedia();
 }
 $('#postImgInput').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
@@ -1510,7 +1510,7 @@ function noteLabel(n){   // [title, snippet] for the list
 }
 let catOrder = (() => { try{ return JSON.parse(lsGet('pn-cat-order') || '[]'); }catch(e){ return []; } })();   // your drag order; new categories go after it, A→Z
 const saveCatOrder = (list, fromCloud) => { catOrder = list; lsSet('pn-cat-order', JSON.stringify(list)); if(!fromCloud) Cloud.pushSettings(); };
-function applySettings(json){ try{ const st = JSON.parse(json); if(Array.isArray(st.catOrder)) saveCatOrder(st.catOrder, true); if(st.todo){ todoCfg = { boards:[], cols:{}, ...st.todo }; saveTodoCfg(true); renderTodo(); } }catch(e){} }
+function applySettings(json){ try{ const st = JSON.parse(json); if(Array.isArray(st.catOrder)) saveCatOrder(st.catOrder, true); if(st.todo){ todoCfg = cfgOf(st.todo); saveTodoCfg(true); renderTodo(); } }catch(e){} }
 const categories = () => [...new Set(notes.map(n => n.category.trim()).filter(Boolean))].sort((a, b) => {
   const ia = catOrder.indexOf(a), ib = catOrder.indexOf(b);
   return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib) || a.localeCompare(b, 'zh-Hant');
@@ -1523,7 +1523,7 @@ function renderNoteList(){
   const list = notes.slice().sort(byPinThenRecent)
     .filter(n => !q || (n.title + ' ' + n.category + ' ' + noteLines(n).join(' ')).toLowerCase().includes(q));
   const item = (n, hide) => { const [t, s] = noteLabel(n);
-    return (hide ? '<div hidden>' : '') + row(n.id, `<b>${n.pinned ? ICON.pin : ''}${esc(t)}</b><span><em>${fmtShort(n.updatedAt)}</em>${esc(s)}</span>`, n === curNote ? 'on' : '') + (hide ? '</div>' : ''); };
+    return (hide ? '<div hidden>' : '') + listRow(n.id, `<b>${n.pinned ? ICON.pin : ''}${esc(t)}</b><span><em>${fmtShort(n.updatedAt)}</em>${esc(s)}</span>`, n === curNote ? 'on' : '') + (hide ? '</div>' : ''); };
   const cats = categories();   // pinned notes sit at the top of their own category (the list is sorted that way)
   const groups = [...cats.map(c => [c, c, list.filter(n => n.category.trim() === c)]), ['__none', '未分類', list.filter(n => !n.category.trim())]].filter(g => g[2].length);
   const box = $('#nitems');
@@ -1582,17 +1582,14 @@ window.addEventListener('pointermove', e => {
 $('#nitems').addEventListener('touchmove', e => { if(cd?.active) e.preventDefault(); }, {passive:false});
 function endCatDrag(){ if(!cd) return; clearTimeout(cd.timer); if(cd.active) cdEnd = Date.now(); cd = null; markCatDrag(); }
 /* rename a category in place (every note in it moves along) */
-function renameGroup(g){
-  const sp = g.querySelector('span'), old = g.dataset.g;
-  sp.contentEditable = 'true'; sp.focus(); selectIn(sp);
-  const done = keep => {
-    if(sp.contentEditable !== 'true') return; sp.contentEditable = 'false';
-    const name = sp.textContent.replace(/\s+/g, ' ').trim();
-    if(keep && name && name !== old) renameCat(old, name); else renderNoteList();
-  };
-  sp.addEventListener('keydown', ev => { ev.stopPropagation(); if(ev.key === 'Enter' && !imeBusy(ev)){ ev.preventDefault(); done(true); } else if(ev.key === 'Escape') done(false); });
-  sp.addEventListener('blur', () => done(true), {once:true});
+function inlineRename(el, done){   // the text becomes editable in place: Enter / leaving keeps it, Escape cancels; done(new name, or null)
+  const old = el.textContent.trim(); let over = false;
+  el.contentEditable = 'true'; el.focus(); selectIn(el);
+  const end = keep => { if(over) return; over = true; el.contentEditable = 'false'; const name = el.textContent.replace(/\s+/g, ' ').trim(); done(keep && name && name !== old ? name : null); };
+  el.addEventListener('keydown', ev => { ev.stopPropagation(); if(ev.key === 'Enter' && !imeBusy(ev)){ ev.preventDefault(); end(true); } else if(ev.key === 'Escape') end(false); });
+  el.addEventListener('blur', () => end(true), {once:true});
 }
+const renameGroup = g => inlineRename(g.querySelector('span'), name => name ? renameCat(g.dataset.g, name) : renderNoteList());
 function renameCat(old, name){
   notes.forEach(n => { if(n.category.trim() === old){ n.category = name; noteSaver.soon(n.id); } });
   saveCatOrder(catOrder.includes(name) ? catOrder.filter(c => c !== old) : catOrder.map(c => c === old ? name : c));
@@ -1641,7 +1638,7 @@ $('#pinNote').addEventListener('click', () => {
   toast(curNote.pinned ? '已釘選到列表上方' : '已取消釘選');
 });
 $('#newNote').addEventListener('click', () => {
-  const now = Date.now(), n = { id:uid(), title:'', category:'', pinned:false, html:'<p><br></p>', createdAt:now, updatedAt:now };
+  const now = Date.now(), n = { id:newId(), title:'', category:'', pinned:false, html:'<p><br></p>', createdAt:now, updatedAt:now };
   notes.unshift(n); noteSaver.soon(n.id); openNote(n.id, true);
 });
 $('#backList').addEventListener('click', () => { exitFs(); $('#notes').classList.remove('show-editor'); });
@@ -1999,9 +1996,9 @@ function adoptHtml(html){
 }
 /* paste over several picked cells: the copied lines (and tab / table columns) fill them, one per cell, never past the picked box.
    One cell (or just the caret in a cell): everything goes into that one cell — see insertHtml */
-function pasteCells(cd){
+function pasteCells(clip){
   if(!cellSel || cellSel.cells.length < 2) return false;
-  const html = cd.getData('text/html'), text = cd.getData('text/plain').replace(/\r/g, '').replace(/\n+$/, '');
+  const html = clip.getData('text/html'), text = clip.getData('text/plain').replace(/\r/g, '').replace(/\n+$/, '');
   let rows;
   if(/<table/i.test(html)){ const t = adoptHtml(html).querySelector('table'); rows = t ? [...t.rows].map(r => [...r.cells].map(c => c.innerHTML)) : []; }
   else if(html && !/\t/.test(text)) rows = cellHtml(adoptHtml(html)).split('<br>').map(l => [l]);   // keeps bold / colours per line
@@ -2023,8 +2020,8 @@ function pasteOnPic(e){   // copied / cut pictures pasted while a picture is pic
   const tmp = adoptHtml(html), imgs = $$('img', tmp);
   if(!imgs.length || tmp.textContent.trim()) return false;   // text in it: an ordinary paste
   e.preventDefault(); snap();
-  const items = [...new Set(imgs.map(im => itemOf(im)))]; items.forEach(n => { if(n.tagName === 'IMG') n.removeAttribute('style'); });
-  const keep = sel.img; placeItems(items, sel); selectImg(keep); touchNote();
+  const pics = [...new Set(imgs.map(im => itemOf(im)))]; pics.forEach(n => { if(n.tagName === 'IMG') n.removeAttribute('style'); });
+  const keep = sel.img; placeItems(pics, sel); selectImg(keep); touchNote();
   return true;
 }
 editor.addEventListener('paste', e => {
@@ -2060,19 +2057,19 @@ function intoLine(line, tmp, inList){   // an empty line is replaced by the past
     else if(c.nodeType === 1 || c.textContent.trim()){ if(!run){ run = document.createElement('p'); blocks.push(run); } run.append(c); }
   });
   if(!blocks.length) return false;
-  let items = blocks;
+  let parts = blocks;
   if(inList){   // into a list: every line becomes an item of it
     if(blocks.some(b => !/^(P|H1|H2|UL|OL)$/.test(b.nodeName))) return false;
-    items = blocks.flatMap(b => {
+    parts = blocks.flatMap(b => {
       if(b.nodeName === 'UL' || b.nodeName === 'OL') return [...b.children];
       const li = document.createElement('li'), k = styleOf(b); if(k !== 'p') li.className = k;
       if(b.style.lineHeight) li.style.lineHeight = b.style.lineHeight; li.append(...b.childNodes); return [li];
     });
   }
-  items.forEach(b => { if(b.nodeType === 1) stripSizes(b); });
-  line.replaceWith(...items);
+  parts.forEach(b => { if(b.nodeType === 1) stripSizes(b); });
+  line.replaceWith(...parts);
   const join = (a, b) => { if(a && b && /^(UL|OL)$/.test(a.nodeName) && a.nodeName === b.nodeName && a.className === b.className){ a.append(...b.children); b.remove(); return true; } return false; };   // next to a list of the same kind: one list
-  const first = items[0], prev = first.previousElementSibling; let last = items[items.length - 1];
+  const first = parts[0], prev = first.previousElementSibling; let last = parts[parts.length - 1];
   join(last, last.nextElementSibling); if(join(prev, first) && first === last) last = prev;
   if(last.classList?.contains('gal') || last.classList?.contains('tbl-wrap') || last.nodeName === 'HR'){
     let nx = last.nextElementSibling; if(!nx){ nx = document.createElement('p'); nx.innerHTML = '<br>'; last.after(nx); } caretIn(nx);
@@ -2310,7 +2307,7 @@ function tableOp(op){
   clearCellSel();
   const table = cell.closest('table'), cols = $$('col', table);
   if((op === 'delRow' && table.rows.length <= 1) || (op === 'delCol' && cols.length <= 1)) op = 'delTable';
-  let {grid, pos} = tableMap(table), {r, c} = pos.get(cell), focus = cell;
+  let {grid, pos} = tableMap(table), focus = cell; const {r, c} = pos.get(cell);   // grid is refreshed below after a row / column is added
   if(op === 'rowAbove' || op === 'rowBelow'){   // cells merged across the new line just grow
     const k = op === 'rowAbove' ? r - 1 : r + cell.rowSpan - 1, row = document.createElement('tr'), grown = new Set();
     for(let x = 0; x < cols.length; x++){
@@ -2522,11 +2519,11 @@ function pickImages(target){ saveSel(); pickFor = target; $('#noteImgInput').cli
 const galHtml = srcs => `<div class="gal" contenteditable="false">${srcs.map(x => `<img src="${x}" alt="">`).join('')}</div>`;
 $('#noteImgInput').addEventListener('change', e => { const files = [...e.target.files], target = pickFor; e.target.value = ''; pickFor = null; addNoteImages(files, target); });
 /* add pictures: into an album (after its picked picture), turning a single picture into an album, or as new ones at the caret */
-function placeItems(items, target){   // pictures (img / captioned .ph) next to the picked one: into its album, or the two become an album (caller snaps)
-  if(target.gal && editor.contains(target.gal)){ const at = itemOf(target.img); [...items].reverse().forEach(n => at.after(n)); toast(`已加入 ${items.length} 張`); return; }
+function placeItems(pics, target){   // pictures (img / captioned .ph) next to the picked one: into its album, or the two become an album (caller snaps)
+  if(target.gal && editor.contains(target.gal)){ const at = itemOf(target.img); [...pics].reverse().forEach(n => at.after(n)); toast(`已加入 ${pics.length} 張`); return; }
   const one = itemOf(target.img), box = one.parentElement !== editor && one.parentElement.childNodes.length === 1 ? one.parentElement : one;
   const g = document.createElement('div'); g.className = 'gal'; g.contentEditable = 'false';
-  box.replaceWith(g); g.append(one, ...items); $$('img', g).forEach(im => im.style.removeProperty('width'));   // the picked picture (with its caption) leads the new album
+  box.replaceWith(g); g.append(one, ...pics); $$('img', g).forEach(im => im.style.removeProperty('width'));   // the picked picture (with its caption) leads the new album
   toast('已變成相簿');
 }
 const mkImg = src => { const im = new Image(); im.src = src; im.alt = ''; return im; };
@@ -3047,21 +3044,29 @@ window.addEventListener('pointerup', endPointer);
 window.addEventListener('pointercancel', endPointer);
 
 const ctx = $('#ctx'), ctxDel = $('#ctxDel'); let ctxFor = null;
+const CTX = [   // what a right-click (a long-press on the phone's post grid) can delete
+  ['#nitems .nitem', '刪除備忘錄', id => deleteNote(id)],
+  ['#grid .card, #pgrid .card, #plist .nitem', '刪除貼文', id => deletePost(id)],
+  ['#titems .nitem', '刪除類別', id => deleteBoard(id)],
+  ['.kcard', '刪除卡片', id => deleteItem(id)]
+];
+const CTX_SEL = CTX.map(c => c[0]).join(', ');
 function closeCtx(){ ctx.hidden = true; ctxFor = null; ctxDel.classList.remove('armed'); }
 let ctxAt = 0;
 function openCtx(el, x, y){
-  ctxFor = { note:!!el.closest('#nitems'), id:el.dataset.id }; ctxAt = Date.now();
-  ctxDel.classList.remove('armed'); ctxDel.innerHTML = `${ICON.trash}${ctxFor.note ? '刪除備忘錄' : '刪除貼文'}`;
+  const [, label, del] = CTX.find(c => el.matches(c[0]));
+  ctxFor = { id:el.dataset.id, del }; ctxAt = Date.now();
+  ctxDel.classList.remove('armed'); ctxDel.innerHTML = `${ICON.trash}${label}`;
   ctx.hidden = false;
   ctx.style.left = Math.max(8, Math.min(x, innerWidth - ctx.offsetWidth - 8)) + 'px'; ctx.style.top = Math.max(8, Math.min(y, innerHeight - ctx.offsetHeight - 8)) + 'px';
 }
 document.addEventListener('contextmenu', e => {
-  const el = e.target.closest('#grid .card, #pgrid .card, #plist .nitem, #nitems .nitem'); if(!el) return;
+  const el = e.target.closest(CTX_SEL); if(!el) return;
   e.preventDefault(); openCtx(el, e.clientX, e.clientY);
 });
 ctxDel.addEventListener('click', () => {
   if(!ctxDel.classList.contains('armed')){ ctxDel.classList.add('armed'); ctxDel.innerHTML = `${ICON.trash}再按一次確認刪除`; return; }
-  const t = ctxFor; closeCtx(); t.note ? deleteNote(t.id) : deletePost(t.id);
+  const t = ctxFor; closeCtx(); t.del(t.id);
 });
 document.addEventListener('wheel', () => { if(!ctx.hidden) closeCtx(); }, {passive:true});
 
@@ -3114,7 +3119,7 @@ function setMode(m, quiet){
 }
 $('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if(b) setMode(b.dataset.mode); });
 
-function readSeed(txt){ try{ const d = JSON.parse(txt), posts = d?.posts || d?.drafts; if(Array.isArray(d?.notes) && Array.isArray(posts)){ if(Array.isArray(d.catOrder)) saveCatOrder(d.catOrder); if(d.todo){ todoCfg = { boards:[], cols:{}, ...d.todo }; saveTodoCfg(); } return { notes:d.notes, posts, items:Array.isArray(d.items) ? d.items : [] }; } }catch(e){} return null; }
+function readSeed(txt){ try{ const d = JSON.parse(txt), ps = d?.posts || d?.drafts; if(Array.isArray(d?.notes) && Array.isArray(ps)){ if(Array.isArray(d.catOrder)) saveCatOrder(d.catOrder); if(d.todo){ todoCfg = cfgOf(d.todo); saveTodoCfg(); } return { notes:d.notes, posts:ps, items:Array.isArray(d.items) ? d.items : [] }; } }catch(e){} return null; }
 function normalize(){   // fill in fields older saves may lack, so the rest of the code can rely on them
   notes = notes.map(n => ({ title:'', category:'', pinned:false, html:'<p><br></p>', ...n }));
   posts = posts.map(d => ({ title:'', pinned:false, date:'', kind:'post', images:[], caption:'', ...d }));
@@ -3173,14 +3178,19 @@ function resetUI(){
    ===================================================================== */
 const DAYS = ['日', '一', '二', '三', '四', '五', '六'], DAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DEFAULT_COLS = ['To do', 'In progress', 'Done'], DEFAULT_BOARD = 'Progress';
-let todoCfg = (() => { try{ return { boards:[], cols:{}, ...JSON.parse(lsGet('pn-todo') || '{}') }; }catch(e){ return { boards:[], cols:{} }; } })();   // board order + each board's columns, synced with the settings row
+const cfgOf = o => ({ boards:[], cols:{}, pinned:[], ...o });
+let todoCfg = (() => { try{ return cfgOf(JSON.parse(lsGet('pn-todo') || '{}')); }catch(e){ return cfgOf(); } })();   // 類別 order, pins and each one's 狀態, synced with the settings row
 const saveTodoCfg = fromCloud => { lsSet('pn-todo', JSON.stringify(todoCfg)); if(!fromCloud) Cloud.pushSettings(); };
 let curBoard = '';
 const byOrder = (a, b) => a.order - b.order || a.createdAt - b.createdAt;
 const kindOf = k => items.filter(x => x.id[0] === k);
+const touchItem = (x, f) => { Object.assign(x, f, { updatedAt:Date.now() }); itemSaver.soon(x.id); };   // change a card and queue its save
 const linkify = t => esc(t).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u.length > 44 ? u.slice(0, 42) + '…' : u}</a>`);
 const cardHtml = x => `<div class="kcard" data-id="${x.id}">${x.time ? `<span class="ktime">${esc(x.time)}</span>` : ''}<b>${esc(x.title) || '<i>未命名</i>'}</b>${x.note.trim() ? `<p>${linkify(x.note.trim())}</p>` : ''}</div>`;
-function boards(){ const out = todoCfg.boards.slice(); kindOf('t').forEach(x => { if(!out.includes(x.board)) out.push(x.board); }); return out.length ? out : [DEFAULT_BOARD]; }
+function boards(){   // pinned 類別 first, then in the order they were made
+  const out = todoCfg.boards.slice(); kindOf('t').forEach(x => { if(!out.includes(x.board)) out.push(x.board); }); if(!out.length) out.push(DEFAULT_BOARD);
+  const pin = b => todoCfg.pinned.includes(b) ? 0 : 1; return out.map((b, i) => [b, i]).sort((a, b) => pin(a[0]) - pin(b[0]) || a[1] - b[1]).map(x => x[0]);
+}
 const colsOf = b => todoCfg.cols[b]?.length ? todoCfg.cols[b] : DEFAULT_COLS;
 const renderPlans = () => { migrateBoard(); renderWeek(); renderTodo(); };
 function migrateBoard(){   // the first default 類別 was called 待辦事項: it is Progress now
@@ -3199,9 +3209,10 @@ function renderTodo(){
   const q = $('#tsearch').value.trim().toLowerCase(), hit = x => !q || (x.title + ' ' + x.note).toLowerCase().includes(q), t = kindOf('t');
   $('#titems').innerHTML = bs.filter(b => !q || b.toLowerCase().includes(q) || t.some(x => x.board === b && hit(x))).map(b => {
     const mine = t.filter(x => x.board === b), cols = colsOf(b), open = mine.filter(x => x.col !== cols[cols.length - 1]).length;
-    return `<button class="nitem${b === curBoard ? ' on' : ''}" data-board="${esc(b)}"><b>${esc(b)}</b><span>${mine.length ? `${open} 項未完成・共 ${mine.length} 項` : '還沒有卡片'}</span></button>`;
+    return listRow(esc(b), `<b>${todoCfg.pinned.includes(b) ? ICON.pin : ''}${esc(b)}</b><span>${mine.length ? `${open} 項未完成・共 ${mine.length} 項` : '還沒有卡片'}</span>`, b === curBoard ? 'on' : '');
   }).join('') || '<div class="empty-note">找不到符合的類別</div>';
   if(document.activeElement !== $('#tboard')) $('#tboard').value = curBoard;
+  $('#pinBoard').classList.toggle('on', todoCfg.pinned.includes(curBoard));
   const cols = colsOf(curBoard), all = t.filter(x => x.board === curBoard), colOf = x => cols.includes(x.col) ? x.col : cols[0];
   $('#kboard').innerHTML = cols.map((c, i) => {
     const list = all.filter(x => colOf(x) === c).sort(byOrder), shown = list.filter(hit);
@@ -3218,7 +3229,7 @@ function openItem(id, preset = {}){
   $('#iTitle').value = x?.title || ''; $('#iNote').value = x?.note || '';
   if(kind === 'w'){ $('#iDay').value = String(x ? x.day : preset.day); $('#iTime').value = x?.time || ''; }
   else { $('#iBoard').innerHTML = boards().map(b => `<option>${esc(b)}</option>`).join(''); $('#iBoard').value = x?.board || curBoard; fillCols(x ? x.col : preset.col); }
-  const del = $('#iDel'); del.hidden = !x; del.classList.remove('armed'); del.textContent = '刪除';
+  $('#iDel').hidden = !x; resetIDel();
   $('#itemPop').hidden = false; $('#iTitle').focus();
 }
 function fillCols(want){   // the 狀態 choices of the 類別 picked in the editor, plus a way to add one
@@ -3234,7 +3245,7 @@ function saveItem(){
   if(!editing) return;
   const { x, kind } = editing, title = $('#iTitle').value.trim(), note = plainText($('#iNote').value).replace(/\s+$/, '');
   if(!x && !title && !note){ closeItem(); return; }
-  const now = Date.now(), it = x || { id:kind + ':' + uid(), createdAt:now };
+  const now = Date.now(), it = x || { id:kind + ':' + newId(), createdAt:now };
   let f;
   if(kind === 'w') f = { day:+$('#iDay').value, time:$('#iTime').value };
   else {
@@ -3258,10 +3269,7 @@ $('#itemPop').addEventListener('keydown', e => {
   else if(e.key === 'Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); saveItem(); }
   else if(e.key === 'Enter' && e.target.tagName === 'INPUT' && imeBusy(e)) e.preventDefault();   // choosing a word in a Chinese input method is not "save"
 });
-$('#iDel').addEventListener('click', () => {
-  const b = $('#iDel'); if(!b.classList.contains('armed')){ b.classList.add('armed'); b.textContent = '再按一次刪除'; return; }
-  const { x } = editing; items = items.filter(y => y !== x); itemSaver.removed(x.id); closeItem(); renderPlans(); toast('已刪除');
-});
+const resetIDel = armable($('#iDel'), '再按一次刪除這張卡片', () => { const id = editing.x.id; closeItem(); deleteItem(id); });
 /* clicks */
 $('#wgrid').addEventListener('click', e => {
   if(Date.now() - kdEnd < 120 || e.target.closest('a')) return;   // the click that ends a drag
@@ -3275,7 +3283,8 @@ $('#kboard').addEventListener('click', e => {
   const c = e.target.closest('.kcard'); if(c) openItem(c.dataset.id);
 });
 $('#kboard').addEventListener('dblclick', e => { const n = e.target.closest('.kname'); if(n) renameCol(n); });
-$('#titems').addEventListener('click', e => { const b = e.target.closest('[data-board]'); if(!b) return; curBoard = b.dataset.board; lsSet('pn-board', curBoard); renderTodo(); $('#todo').classList.add('show-board'); });
+$('#titems').addEventListener('click', e => listClick(e, b => { curBoard = b; lsSet('pn-board', b); renderTodo(); $('#todo').classList.add('show-board'); }, deleteBoard));
+$('#pinBoard').addEventListener('click', () => { const p = todoCfg.pinned; todoCfg.pinned = p.includes(curBoard) ? p.filter(b => b !== curBoard) : [...p, curBoard]; saveTodoCfg(); renderTodo(); });
 $('#todoBack').addEventListener('click', () => $('#todo').classList.remove('show-board'));
 $('#tsearch').addEventListener('input', renderTodo);
 $('#newBoard').addEventListener('click', () => {
@@ -3291,39 +3300,31 @@ $('#tboard').addEventListener('change', () => {
   renameBoard(old, name); renderTodo();
 });
 function renameBoard(old, name){   // a 類別's cards and 狀態 move along
-  todoCfg.boards = boards().map(b => b === old ? name : b);
+  todoCfg.boards = boards().map(b => b === old ? name : b); todoCfg.pinned = todoCfg.pinned.map(b => b === old ? name : b);
   if(todoCfg.cols[old]){ todoCfg.cols[name] = todoCfg.cols[old]; delete todoCfg.cols[old]; }
-  kindOf('t').forEach(x => { if(x.board === old){ x.board = name; x.updatedAt = Date.now(); itemSaver.soon(x.id); } });
+  kindOf('t').forEach(x => { if(x.board === old) touchItem(x, { board:name }); });
   if(curBoard === old){ curBoard = name; lsSet('pn-board', name); }
   saveTodoCfg();
 }
-$('#delBoard').addEventListener('click', e => {
-  const b = e.currentTarget, old = curBoard;
-  if(!b.classList.contains('armed')){ b.classList.add('armed'); toast(`再按一次刪除類別「${old}」和裡面的卡片`); setTimeout(() => b.classList.remove('armed'), 3000); return; }
-  b.classList.remove('armed');
+function deleteBoard(old){   // a 類別 and every card in it
   kindOf('t').filter(x => x.board === old).forEach(x => itemSaver.removed(x.id)); items = items.filter(x => !(x.id[0] === 't' && x.board === old));
-  todoCfg.boards = boards().filter(x => x !== old); delete todoCfg.cols[old]; saveTodoCfg();
-  curBoard = ''; renderTodo(); $('#todo').classList.remove('show-board'); toast(`已刪除類別「${old}」`);
-});
-function setCols(list, board = curBoard){ todoCfg.cols[board] = list; if(!todoCfg.boards.includes(board)) todoCfg.boards = boards(); saveTodoCfg(); }
-function renameCol(el){   // double-click a column name to rename it; its cards follow
-  if(!el) return; el.contentEditable = 'true'; el.focus(); selectIn(el);
-  let done = false;
-  const finish = keep => {
-    if(done) return; done = true; el.contentEditable = 'false';
-    const name = el.textContent.replace(/\s+/g, ' ').trim(), old = el.dataset.col, cols = colsOf(curBoard);
-    if(keep && name && name !== old && !cols.includes(name)){
-      setCols(cols.map(c => c === old ? name : c));
-      kindOf('t').forEach(x => { if(x.board === curBoard && x.col === old){ x.col = name; x.updatedAt = Date.now(); itemSaver.soon(x.id); } });
-    }
-    renderTodo();
-  };
-  el.addEventListener('keydown', ev => { ev.stopPropagation(); if(ev.key === 'Enter' && !imeBusy(ev)){ ev.preventDefault(); finish(true); } else if(ev.key === 'Escape') finish(false); });
-  el.addEventListener('blur', () => finish(true), {once:true});
+  todoCfg.boards = boards().filter(x => x !== old); todoCfg.pinned = todoCfg.pinned.filter(x => x !== old); delete todoCfg.cols[old]; saveTodoCfg();
+  if(curBoard === old){ curBoard = ''; $('#todo').classList.remove('show-board'); }
+  renderTodo(); toast(`已刪除類別「${old}」`);
 }
+function deleteItem(id){ items = items.filter(y => y.id !== id); itemSaver.removed(id); renderPlans(); toast('已刪除卡片'); }
+function setCols(list, board = curBoard){ todoCfg.cols[board] = list; if(!todoCfg.boards.includes(board)) todoCfg.boards = boards(); saveTodoCfg(); }
+const renameCol = el => inlineRename(el, name => {   // double-click a 狀態 name to rename it; its cards follow
+  const old = el.dataset.col, cols = colsOf(curBoard);
+  if(name && !cols.includes(name)){
+    setCols(cols.map(c => c === old ? name : c));
+    kindOf('t').forEach(x => { if(x.board === curBoard && x.col === old) touchItem(x, { col:name }); });
+  }
+  renderTodo();
+});
 /* drag a card: to another day / column, or up and down its list */
 let kd = null, kdEnd = 0;
-['#wgrid', '#kboard'].forEach(sel => $(sel).addEventListener('pointerdown', e => {
+['#wgrid', '#kboard'].forEach(box => $(box).addEventListener('pointerdown', e => {
   const c = e.target.closest('.kcard'); if(!c || e.target.closest('a') || e.button > 0) return;
   kd = { el:c, x:e.clientX, y:e.clientY, pid:e.pointerId, mouse:e.pointerType === 'mouse', active:false };
   if(!kd.mouse) kd.timer = setTimeout(startKDrag, 380);
@@ -3353,11 +3354,10 @@ document.addEventListener('touchmove', e => { if(kd?.active) e.preventDefault();
 function endKDrag(){
   if(!kd) return; clearTimeout(kd.timer); const st = kd; kd = null; if(!st.active) return;
   st.ghost.remove(); st.el.classList.remove('dragging'); kdEnd = Date.now();
-  const now = Date.now();
   st.el.closest('.view').querySelectorAll('.klist').forEach(l => [...l.querySelectorAll('.kcard')].forEach((c, i) => {   // what's on screen is the new order
     const x = items.find(y => y.id === c.dataset.id); if(!x) return;
     const f = 'day' in l.dataset ? { day:+l.dataset.day } : { col:l.dataset.col };
-    if(x.order !== i || Object.keys(f).some(k => x[k] !== f[k])){ Object.assign(x, f, { order:i, updatedAt:now }); itemSaver.soon(x.id); }
+    if(x.order !== i || Object.keys(f).some(k => x[k] !== f[k])) touchItem(x, { ...f, order:i });
   }));
   renderPlans();
 }

@@ -2,7 +2,7 @@
 <html lang="zh-Hant" data-mode="light">
 <head>
 <meta charset="utf-8">
-<meta name="pn-build" content="1796868266">
+<meta name="pn-build" content="1796871792">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <style>body{margin:0}img{max-width:100%}html,body{overscroll-behavior:none}html body .app{position:fixed;inset:0}html .topbar{padding-top:max(10px,env(safe-area-inset-top))}html .main{padding-bottom:max(12px,env(safe-area-inset-bottom))}</style>
 <link rel="manifest" href="manifest.json">
@@ -119,6 +119,54 @@ html.theming,html.theming *{transition:background-color .35s ease,color .35s eas
 .scrim{position:fixed;inset:0;z-index:1;background:rgba(0,0,0,.22);opacity:0;transition:opacity .3s var(--ease)}
 .scrim.open{opacity:1}
 #editor,#caption,#grid,#pgrid,#thumbs{zoom:var(--cz,1)}   /* 內容大小: only what you wrote / posted scales, never the bars */
+#wgrid,#kboard{zoom:var(--cz,1)}
+/* 週計劃 (one wide card: a column per weekday) and 待辦 (boards on the left, a kanban on the right) */
+.wsub{font-size:12px;color:var(--ebar-ink);opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk{flex:1;min-height:0}
+.wtitle{flex:none;padding:0 4px}
+.wgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;padding:10px;overflow-x:auto}
+.wcol,.kcol{min-height:0;display:flex;flex-direction:column;background:var(--s2);border-radius:12px}
+.wcol header,.kcol header{display:flex;align-items:baseline;gap:6px;padding:10px 12px 6px;flex:none;min-width:0}
+.wcol header b,.kcol header b{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wcol header span{font-size:11.5px;color:var(--muted)}
+.wcol header em,.kcol header em{font-style:normal;margin-left:auto;font-size:11px;font-weight:600;color:var(--faint);font-variant-numeric:tabular-nums}
+.wcol.today{background:var(--acc-soft)}
+.wcol.today header b,.wcol.today header span{color:var(--acc-text)}
+.klist{flex:1;min-height:28px;overflow-y:auto;padding:2px 8px 4px;display:flex;flex-direction:column;gap:6px}
+.kcard{flex:none;background:var(--s1);border-radius:10px;padding:8px 10px;box-shadow:0 1px 2px rgba(0,0,0,.07);cursor:var(--cursor-hot);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;overflow-wrap:anywhere}
+.kcard:hover{background:linear-gradient(var(--hover),var(--hover)),var(--s1)}
+.kcard b{display:block;font-size:13px;font-weight:600;line-height:1.4}
+.kcard b i{font-style:normal;color:var(--faint)}
+.kcard p{margin:3px 0 0;font-size:12px;line-height:1.45;color:var(--muted);white-space:pre-line;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.kcard a{color:var(--acc-text);text-decoration:underline;text-underline-offset:2px}
+.ktime{display:inline-block;font-size:11px;font-weight:700;color:var(--acc-text);background:var(--acc-soft);border-radius:6px;padding:1px 6px;margin-bottom:3px;font-variant-numeric:tabular-nums}
+.kcard.dragging{opacity:.3}
+.kghost{position:fixed;left:0;top:0;z-index:700;pointer-events:none;box-shadow:var(--shadow)}
+.kadd{flex:none;margin:2px 8px 8px;padding:7px 8px;border-radius:9px;color:var(--muted);font-weight:600;font-size:12.5px;text-align:left}
+.kadd:hover{background:var(--hover);color:var(--fg)}
+.kboard{flex:1;min-height:0;display:flex;gap:10px;padding:10px;overflow-x:auto}
+.kcol{flex:1 0 230px;max-width:380px}
+.kcol.last .kcard b{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
+.kname{border-radius:5px;padding:0 2px;cursor:var(--cursor-hot)}
+.kname[contenteditable=true]{background:var(--s1);padding:0 5px;outline:none;box-shadow:0 0 0 1.5px var(--acc-text);cursor:text;user-select:text;-webkit-user-select:text}
+.kx{width:22px;height:22px;flex:none;border-radius:50%;color:var(--faint);font-size:16px;line-height:1;align-self:center}
+.kx:hover{background:var(--danger-soft);color:var(--danger)}
+@media (hover:hover){.kx{opacity:0}.kcol:hover .kx{opacity:1}}
+.kcol.knew{flex:none;align-self:flex-start;padding:10px 14px;white-space:nowrap;color:var(--muted);font-weight:600;font-size:12.5px;background:transparent;box-shadow:inset 0 0 0 1.5px var(--s3)}
+.kcol.knew:hover{background:var(--hover);color:var(--fg)}
+.ipop{position:fixed;inset:0;z-index:650;background:rgba(0,0,0,.28);display:grid;place-items:center;padding:16px;animation:fadein .15s var(--ease) both}
+.ibox{width:min(440px,100%);box-sizing:border-box;background:var(--float);border-radius:16px;box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:10px;margin:0}
+.ibox input,.ibox select,.ibox textarea{width:100%;box-sizing:border-box;border:0;background:var(--s2);color:var(--fg);border-radius:9px;padding:9px 11px;font:13px var(--font);outline:none}
+.ibox input:focus,.ibox select:focus,.ibox textarea:focus{box-shadow:inset 0 0 0 1.5px var(--acc-text)}
+#iTitle{font-size:15px;font-weight:600}
+.irow{display:flex;gap:8px}
+.irow label{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:11.5px;font-weight:600;color:var(--muted)}
+#iNote{min-height:120px;resize:vertical;line-height:1.5}
+.iacts{display:flex;gap:8px;align-items:center}
+.iacts span{flex:1}
+.iacts button{padding:8px 14px;border-radius:9px;font-weight:600;background:var(--s2)}
+.iacts #iSave{background:var(--btn-bg);color:var(--btn-fg)}
+.iacts #iDel{background:transparent;color:var(--danger)}
 .zoomctl{display:flex;align-items:center;gap:6px}
 .zoomctl .rbtn{width:30px;height:30px;font-size:16px;font-weight:600;color:var(--fg)}
 .zval{min-width:46px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;color:var(--fg);padding:4px 0;border-radius:8px}
@@ -499,11 +547,22 @@ body.dock-on .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   .topbar{gap:8px}
   .brand{gap:7px;min-width:0}
   .brand b{overflow:hidden;text-overflow:ellipsis}
-  .nav button{padding:8px 13px;white-space:nowrap}
+  .nav button{padding:8px 10px;white-space:nowrap}
+  .brand b{display:none}   /* four tabs need the room: the logo stays */
   .nav svg{display:none}
   .split{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-  .notes .ecol,.notes.show-editor .nlist,.posts .pcol,.posts.editing .pside{display:none}
-  .notes.show-editor .ecol,.posts.editing .pcol{display:flex}
+  .notes .ecol,.notes.show-editor .nlist,.posts .pcol,.posts.editing .pside,.todo .tcol,.todo.show-board .tlist{display:none}
+  .notes.show-editor .ecol,.posts.editing .pcol,.todo.show-board .tcol{display:flex}
+  .wsub{display:none}
+  .wgrid{display:flex;scroll-snap-type:x mandatory;padding:8px}   /* phones: a day at a time, swipe sideways */
+  .wcol{flex:0 0 82%;scroll-snap-align:center}
+  .kboard{scroll-snap-type:x mandatory;padding:8px}
+  .kcol{flex:0 0 84%;max-width:none;scroll-snap-align:center}
+  .kcard b{font-size:14.5px}
+  .kcard p{font-size:13px}
+  .ipop{place-items:end center;padding:0}
+  .ibox{border-radius:20px 20px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom,0px))}
+  .ibox input,.ibox select,.ibox textarea{font-size:16px}
   .back{display:grid!important}
   .thumbs{grid-template-columns:repeat(4,minmax(0,1fr))}
   .pmeta{display:none}
@@ -575,6 +634,8 @@ body.dock-on .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     <nav class="seg nav" id="nav" role="tablist" aria-label="切換頁面"><span class="ind" aria-hidden="true"></span>
       <button role="tab" id="tab-posts" data-view="posts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="9" rx="1.5"/><rect x="3" y="14" width="7.5" height="7" rx="1.5"/><rect x="13.5" y="14" width="7.5" height="7" rx="1.5"/></svg>貼文</button>
       <button role="tab" id="tab-notes" data-view="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7"/></svg>備忘錄</button>
+      <button role="tab" id="tab-week" data-view="week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4M9.5 10v11M14.5 10v11"/></svg>週計劃</button>
+      <button role="tab" id="tab-todo" data-view="todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="14" rx="1.5"/><rect x="9.5" y="4" width="5" height="9" rx="1.5"/><rect x="16" y="4" width="5" height="16" rx="1.5"/></svg>待辦</button>
     </nav>
     <button class="rbtn upd" id="updBtn" title="有新版本，按一下更新" aria-label="更新到新版本" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 11-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
     <button class="rbtn" id="setBtn" title="設定" aria-label="設定" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></button>
@@ -644,6 +705,31 @@ body.dock-on .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
     </section>
 
     <!-- ===== 備忘錄 ===== -->
+    <section class="view" id="view-week" role="tabpanel" aria-labelledby="tab-week" hidden>
+      <div class="ecol wk">
+        <div class="ebar"><span class="etitle wtitle">週計劃</span><span class="wsub">每週固定的任務・拖曳卡片可以換日子或排順序</span></div>
+        <div class="wgrid" id="wgrid"></div>
+      </div>
+    </section>
+    <section class="view" id="view-todo" role="tabpanel" aria-labelledby="tab-todo" hidden>
+      <div class="split todo" id="todo">
+        <aside class="panel tlist">
+          <div class="lhead">
+            <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5" stroke-linecap="round"/></svg><input id="tsearch" type="search" placeholder="搜尋" aria-label="搜尋待辦"></label>
+            <button class="btn acc" id="newBoard" title="新增看板" aria-label="新增看板"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div>
+          <div class="lbody" id="titems"></div>
+        </aside>
+        <div class="ecol tcol">
+          <div class="ebar">
+            <button class="rbtn back" id="todoBack" title="返回看板列表" aria-label="返回看板列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <input class="etitle" id="tboard" type="text" placeholder="看板名稱" aria-label="看板名稱" autocomplete="off">
+            <button class="rbtn" id="delBoard" title="刪除這個看板" aria-label="刪除看板"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+          </div>
+          <div class="kboard" id="kboard"></div>
+        </div>
+      </div>
+    </section>
     <section class="view" id="view-notes" role="tabpanel" aria-labelledby="tab-notes" hidden>
       <div class="split notes" id="notes">
         <aside class="panel nlist">
@@ -748,6 +834,13 @@ body.dock-on .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="dpop" id="datePop" hidden><div class="cal" id="dpCal"></div><div class="dp-acts"><button class="btn" id="dpToday">今天</button></div></div>
 <div class="ctx" id="ctx" hidden><button id="ctxDel"></button></div>
+<div class="ipop" id="itemPop" hidden><form class="ibox" id="itemForm" autocomplete="off">
+  <input id="iTitle" placeholder="名稱" aria-label="名稱">
+  <div class="irow" id="iWeek"><label>星期<select id="iDay"></select></label><label>時間（可不填）<input id="iTime" type="time"></label></div>
+  <div class="irow" id="iTodo"><label>狀態<select id="iCol"></select></label></div>
+  <textarea id="iNote" placeholder="備註（例如會議連結）" aria-label="備註"></textarea>
+  <div class="iacts"><button type="button" id="iDel">刪除</button><span></span><button type="button" id="iCancel">取消</button><button type="submit" id="iSave">儲存</button></div>
+</form></div>
 <div class="lb" id="lb" hidden><button class="lb-x" id="lbClose" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg></button><button class="prev" id="lbPrev" aria-label="上一張"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="lb-track" id="lbTrack"></div><button class="next" id="lbNext" aria-label="下一張"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="lb-n" id="lbN"></div></div>
 
 <script id="sbLib" defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -778,7 +871,7 @@ const DEFAULT_NAME = 'pluddieNotebook';
 /* untouched copies of the page parts, taken before anything renders, used by 匯出 */
 const PRISTINE = (() => {
   const g = id => document.getElementById(id)?.outerHTML || '';
-  return { lib:g('sbLib'), icons:g('appIcon') + g('appTouchIcon') + '\n', fonts:g('appFonts'), style:g('appStyle'), sky:g('sky'), app:g('app'), toast:g('toast') + '\n' + g('datePop') + '\n' + g('ctx') + '\n' + g('lb'), script:document.currentScript?.outerHTML || g('appScript') };
+  return { lib:g('sbLib'), icons:g('appIcon') + g('appTouchIcon') + '\n', fonts:g('appFonts'), style:g('appStyle'), sky:g('sky'), app:g('app'), toast:g('toast') + '\n' + g('datePop') + '\n' + g('ctx') + '\n' + g('itemPop') + '\n' + g('lb'), script:document.currentScript?.outerHTML || g('appScript') };
 })();
 
 let toastT;
@@ -892,9 +985,13 @@ async function readLegacy(){
 /* =====================================================================
    cloud: Supabase (on when config.js has the keys and you are signed in)
    ===================================================================== */
-const BUCKET = 'post-images', SETTINGS_ID = 'pn-settings';   // a hidden row in notes keeps settings shared between devices (category order)
+const BUCKET = 'post-images', SETTINGS_ID = 'pn-settings';
+const isItem = id => /^[wt]:/.test(id);   // 週計劃 (w:…) and 待辦 (t:…) rows share the notes table, so nothing new is needed in Supabase   // a hidden row in notes keeps settings shared between devices (category order)
 const noteToRow = n => ({ id:n.id, title:n.title, category:n.category, pinned:n.pinned, html:n.html, created_at:n.createdAt, updated_at:n.updatedAt });
 const noteFromRow = r => ({ id:r.id, title:r.title, category:r.category, pinned:r.pinned, html:r.html, createdAt:r.created_at, updatedAt:r.updated_at });
+const ITEM_KEYS = { w:['day', 'time', 'order'], t:['board', 'col', 'order'] };
+const itemToRow = x => ({ id:x.id, title:x.title, category:x.id[0] === 'w' ? 'pn-week' : 'pn-todo', pinned:false, html:JSON.stringify({ note:x.note, ...Object.fromEntries(ITEM_KEYS[x.id[0]].map(k => [k, x[k]])) }), created_at:x.createdAt, updated_at:x.updatedAt });
+const itemFromRow = r => { let d = {}; try{ d = JSON.parse(r.html) || {}; }catch(e){} return { ...d, id:r.id, title:r.title || '', note:d.note || '', createdAt:r.created_at, updatedAt:r.updated_at }; };
 const postToRow = d => ({ id:d.id, title:d.title, pinned:d.pinned, date:d.date, kind:d.kind || 'post', caption:d.caption, images:d.images.filter(i => i.path).map(i => ({ id:i.id, path:i.path })), created_at:d.createdAt, updated_at:d.updatedAt });
 const postFromRow = r => ({ id:r.id, title:r.title, pinned:r.pinned, date:r.date, kind:r.kind || 'post', caption:r.caption, images:(r.images || []).map(i => ({ id:i.id, path:i.path, src:'' })), createdAt:r.created_at, updatedAt:r.updated_at });
 /* Sync between devices. Every row carries updated_at; `base` remembers, per row, the updated_at this device last saw in the cloud.
@@ -906,7 +1003,7 @@ const Cloud = {
   base:new Map(), key:(table, id) => table + ':' + id,
   cacheSoon(now){   // this device keeps a copy of the cloud data (and what it last saw there), shown instantly on the next start
     const uid = this.user?.id || lsGet('pn-uid'); if(!uid) return; clearTimeout(this.cacheT);
-    this.cacheT = setTimeout(() => { if((this.user?.id || lsGet('pn-uid')) === uid) Store.set('cloud:' + uid, { notes, posts, base:[...this.base] }); }, now ? 0 : 1500);   // not after signing out
+    this.cacheT = setTimeout(() => { if((this.user?.id || lsGet('pn-uid')) === uid) Store.set('cloud:' + uid, { notes, posts, items, base:[...this.base] }); }, now ? 0 : 1500);   // not after signing out
   },
   mark(table, list){ list.forEach(x => this.base.set(this.key(table, x.id), x.updatedAt)); },
   ok(){ const was = this.failed; this.failed = false; this.retry = 0; this.syncedAt = Date.now(); if(was) toast('已重新連上雲端，資料已同步'); renderAccount(); },
@@ -937,21 +1034,21 @@ const Cloud = {
       const bad = res.find(r => r.error); if(bad) throw bad.error;
       const touched = new Set();
       for(const [i, table] of ['notes', 'posts'].entries()){
-        const { changed, removed } = (table === 'notes' ? noteSaver : postSaver).queued, here = new Set(res[i].data.map(r => r.id));
-        const ids = res[i].data.filter(r => this.base.get(this.key(table, r.id)) !== r.updated_at && !changed.has(r.id) && !removed.has(r.id)).map(r => r.id);
-        const list = table === 'notes' ? notes : posts;
-        const gone = list.filter(x => !here.has(x.id) && this.base.has(this.key(table, x.id)) && !changed.has(x.id)).map(x => x.id);   // deleted on another device
+        const here = new Set(res[i].data.map(r => r.id)), q = id => (table === 'posts' ? postSaver : isItem(id) ? itemSaver : noteSaver).queued;
+        const listOf = id => table === 'posts' ? posts : isItem(id) ? items : notes;
+        const ids = res[i].data.filter(r => this.base.get(this.key(table, r.id)) !== r.updated_at && !q(r.id).changed.has(r.id) && !q(r.id).removed.has(r.id)).map(r => r.id);
+        const gone = (table === 'posts' ? posts : [...notes, ...items]).filter(x => !here.has(x.id) && this.base.has(this.key(table, x.id)) && !q(x.id).changed.has(x.id)).map(x => x.id);   // deleted on another device
         if(!ids.length && !gone.length) continue;
         let fresh = [];
-        if(ids.length){ const { data, error } = await this.sb.from(table).select('*').in('id', ids); if(error) throw error; fresh = data.map(table === 'notes' ? noteFromRow : postFromRow); }
+        if(ids.length){ const { data, error } = await this.sb.from(table).select('*').in('id', ids); if(error) throw error; fresh = data.map(r => table === 'posts' ? postFromRow(r) : isItem(r.id) ? itemFromRow(r) : noteFromRow(r)); }
         if(table === 'posts') await this.signImages(fresh);
         fresh.forEach(x => {
           this.base.set(this.key(table, x.id), x.updatedAt);
           if(x.id === SETTINGS_ID) return applySettings(x.html);
-          const k = list.findIndex(y => y.id === x.id); if(k >= 0) list[k] = x; else list.push(x);
+          const list = listOf(x.id), k = list.findIndex(y => y.id === x.id); if(k >= 0) list[k] = x; else list.push(x);
           touched.add(x.id);
         });
-        gone.forEach(id => { this.base.delete(this.key(table, id)); const k = list.findIndex(y => y.id === id); if(k >= 0) list.splice(k, 1); touched.add(id); });
+        gone.forEach(id => { this.base.delete(this.key(table, id)); const list = listOf(id), k = list.findIndex(y => y.id === id); if(k >= 0) list.splice(k, 1); touched.add(id); });
       }
       if(touched.size){ normalize(); refreshViews(touched); this.cacheSoon(); }
       this.ok();
@@ -974,9 +1071,9 @@ const Cloud = {
     const [n, p] = await Promise.all([this.sb.from('notes').select('*'), this.sb.from('posts').select('*')]);
     if(n.error || p.error) throw n.error || p.error;
     const ps = p.data.map(postFromRow); await this.signImages(ps);
-    const ns = n.data.map(noteFromRow), si = ns.findIndex(x => x.id === SETTINGS_ID);
+    const its = n.data.filter(r => isItem(r.id)).map(itemFromRow), ns = n.data.filter(r => !isItem(r.id)).map(noteFromRow), si = ns.findIndex(x => x.id === SETTINGS_ID);
     if(si >= 0){ applySettings(ns[si].html); this.mark('notes', [ns[si]]); ns.splice(si, 1); }
-    return { notes:ns, posts:ps };
+    return { notes:ns, posts:ps, items:its };
   },
   async uploadImages(post){   // new pictures are data: URLs until they have a file in Storage
     for(const im of post.images){
@@ -989,7 +1086,7 @@ const Cloud = {
   },
   pushSettings(){
     if(!this.user) return; clearTimeout(this.setT);
-    this.setT = setTimeout(() => { const row = { id:SETTINGS_ID, title:'', category:'', pinned:false, html:JSON.stringify({ catOrder }), createdAt:0, updatedAt:Date.now() }; this.push('notes', [noteToRow(row)], [], []).then(() => this.mark('notes', [row]), () => {}); }, 800);
+    this.setT = setTimeout(() => { const row = { id:SETTINGS_ID, title:'', category:'', pinned:false, html:JSON.stringify({ catOrder, todo:todoCfg }), createdAt:0, updatedAt:Date.now() }; this.push('notes', [noteToRow(row)], [], []).then(() => this.mark('notes', [row]), () => {}); }, 800);
   },
   async push(table, rows, removedIds, removedFiles){
     if(rows.length){
@@ -1007,7 +1104,7 @@ const Cloud = {
 };
 
 /* Saves by itself shortly after every edit (⌘S saves at once). Signed in: only changed rows go to Supabase. Otherwise: the whole list goes to this browser. */
-function makeSaver(kind, getList){
+function makeSaver(kind, getList, table = kind, toRow = kind === 'posts' ? postToRow : noteToRow, fromRow = kind === 'posts' ? postFromRow : noteFromRow){
   const changed = new Set(), removed = new Set(), files = new Set(), stamp = new Map();   // stamp: bumps on every edit, so an edit made while a save is on its way stays queued
   let t = null, running = Promise.resolve(true), n = 0;
   const pending = () => changed.size + removed.size + files.size > 0;
@@ -1018,17 +1115,17 @@ function makeSaver(kind, getList){
     if(Cloud.user){
       const ids = [...changed], del = [...removed], gone = [...files], sent = new Map(ids.map(id => [id, stamp.get(id)]));   // stays queued until the cloud has it
       try{
-        const list = getList(), rows = list.filter(x => ids.includes(x.id)), fromRow = kind === 'posts' ? postFromRow : noteFromRow;
-        const clash = await Cloud.clashes(kind, [...rows.map(x => x.id), ...del], new Map(rows.map(x => [x.id, x])));
-        const keep = [...clash.values()].filter(r => rows.some(x => x.id === r.id)).map(r => ({ ...fromRow(r), id:uid(), pinned:false, title:`${r.title || (kind === 'notes' ? '未命名' : '')}（另一台裝置的版本）` }));
+        const list = getList(), rows = list.filter(x => ids.includes(x.id));
+        const clash = await Cloud.clashes(table, [...rows.map(x => x.id), ...del], new Map(rows.map(x => [x.id, x])));
+        const keep = [...clash.values()].filter(r => rows.some(x => x.id === r.id)).map(r => ({ ...fromRow(r), id:(kind === 'items' ? r.id.slice(0, 2) : '') + uid(), pinned:false, title:`${r.title || (kind === 'posts' ? '' : '未命名')}（另一台裝置的版本）` }));
         if(kind === 'posts') await Cloud.signImages(keep);
         list.push(...keep); rows.push(...keep);   // edited here and on another device: this device's version stays, the other one is kept beside it
         const delOk = del.filter(id => !clash.has(id));   // deleted here but changed elsewhere since: not deleted (the next pull brings it back)
         if(kind === 'posts') for(const d of rows) await Cloud.uploadImages(d);
         const filesOk = gone.filter(p => !posts.some(d => d.images.some(i => i.path === p)));   // a picture a kept copy still shows stays
-        await Cloud.push(kind, rows.map(kind === 'posts' ? postToRow : noteToRow), delOk, filesOk);
-        Cloud.mark(kind, rows); delOk.forEach(id => Cloud.base.delete(Cloud.key(kind, id)));
-        if(keep.length){ toast(`有 ${keep.length} 篇在另一台裝置也改過：兩邊的版本都保留了（標題有「另一台裝置的版本」）`); kind === 'notes' ? renderNoteList() : renderPosts(); }
+        await Cloud.push(table, rows.map(toRow), delOk, filesOk);
+        Cloud.mark(table, rows); delOk.forEach(id => Cloud.base.delete(Cloud.key(table, id)));
+        if(keep.length){ toast(`有 ${keep.length} 篇在另一台裝置也改過：兩邊的版本都保留了（標題有「另一台裝置的版本」）`); kind === 'notes' ? renderNoteList() : kind === 'posts' ? renderPosts() : renderPlans(); }
         sent.forEach((v, id) => { if(stamp.get(id) === v) changed.delete(id); }); del.forEach(id => removed.delete(id)); gone.forEach(f => files.delete(f));
         Cloud.ok(); Cloud.cacheSoon();
       }catch(e){
@@ -1057,12 +1154,14 @@ function makeSaver(kind, getList){
    ===================================================================== */
 function showView(v){
   $$('#nav button').forEach(b => { const on = b.dataset.view === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-  $('#view-notes').hidden = v !== 'notes'; $('#view-posts').hidden = v !== 'posts';
+  $$('.view').forEach(x => { x.hidden = x.id !== 'view-' + v; });
   exitFs(); placeInd($('#nav')); placeTblBar(); animIn($('#view-' + v));
 }
 function resetView(v){   // a tab's default: posts → the grid, notes → the first note (the list on a phone)
   if(v === 'posts'){ if(cur) closePost(); $$('#gridView, #view-posts .lbody').forEach(x => { x.scrollTop = 0; }); }
-  else { openNote(firstNoteId()); $('#notes').classList.remove('show-editor'); $('#nitems').scrollTop = 0; }
+  else if(v === 'notes'){ openNote(firstNoteId()); $('#notes').classList.remove('show-editor'); $('#nitems').scrollTop = 0; }
+  else if(v === 'week'){ renderWeek(); const g = $('#wgrid'), t = $('.wcol.today', g); g.scrollLeft = t ? g.scrollLeft + t.getBoundingClientRect().left - g.getBoundingClientRect().left - (g.clientWidth - t.offsetWidth) / 2 : 0; }   // phones: today in view
+  else { curBoard = lsGet('pn-board') || ''; $('#tsearch').value = ''; renderTodo(); $('#todo').classList.remove('show-board'); }
 }
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if(!b || b.classList.contains('on')) return; showView(b.dataset.view); resetView(b.dataset.view); });   // shown first: a hidden box can't be scrolled to the top
 
@@ -1076,12 +1175,12 @@ const QKEY = 'pn-queue';
 function persistQueue(){   // what still has to reach the cloud, kept across reloads (signed in only)
   const id = Cloud.user?.id || lsGet('pn-uid'); if(!id) return;
   const q = sv => { const { changed, removed, files } = sv.queued; return { c:[...changed], r:[...removed], f:[...files] }; };
-  lsSet(QKEY, JSON.stringify({ uid:id, notes:q(noteSaver), posts:q(postSaver) }));
+  lsSet(QKEY, JSON.stringify({ uid:id, notes:q(noteSaver), posts:q(postSaver), items:q(itemSaver) }));
 }
 function restoreQueue(uid){
   try{
     const q = JSON.parse(lsGet(QKEY) || 'null'); if(q?.uid !== uid) return;
-    [[noteSaver, q.notes], [postSaver, q.posts]].forEach(([sv, x]) => { x.c.forEach(id => sv.soon(id)); x.r.forEach(id => sv.removed(id)); if(x.f.length) sv.dropFiles(x.f); });
+    [[noteSaver, q.notes], [postSaver, q.posts], [itemSaver, q.items]].forEach(([sv, x]) => { if(!x) return; x.c.forEach(id => sv.soon(id)); x.r.forEach(id => sv.removed(id)); if(x.f.length) sv.dropFiles(x.f); });
   }catch(e){}
 }
 
@@ -1372,7 +1471,7 @@ const undoState = () => $('#noteUndo').classList.toggle('off', !Hist.undo.length
 function redo(){ const next = Hist.redo.pop(); if(!next) return; Hist.undo.push(histState()); applyHist(next); }
 let htmlT = null;
 function syncHtml(){ clearTimeout(htmlT); htmlT = null; if(curNote) curNote.html = noteHtml(); }   // the note's HTML is read from the editor lazily, not on every key
-const saveAll = () => Promise.all([noteSaver.flush(), postSaver.flush()]);
+const saveAll = () => Promise.all([noteSaver.flush(), postSaver.flush(), itemSaver.flush()]);
 let saving = false;
 async function saveNow(){   // ⌘S: "正在儲存中…" stays up until everything has really reached the cloud (or this browser)
   if(saving) return; saving = true; toast('正在儲存中…', true);
@@ -1384,6 +1483,8 @@ async function saveNow(){   // ⌘S: "正在儲存中…" stays up until everyth
   } finally { saving = false; }
 }
 const noteSaver = makeSaver('notes', () => { syncHtml(); return notes; });
+const itemSaver = makeSaver('items', () => items, 'notes', itemToRow, itemFromRow);
+let items = [];   // 週計劃 + 待辦
 const collapsed = new Set();   // categories start unfolded every time the app opens
 
 function htmlLines(html){
@@ -1399,7 +1500,7 @@ function noteLabel(n){   // [title, snippet] for the list
 }
 let catOrder = (() => { try{ return JSON.parse(lsGet('pn-cat-order') || '[]'); }catch(e){ return []; } })();   // your drag order; new categories go after it, A→Z
 const saveCatOrder = (list, fromCloud) => { catOrder = list; lsSet('pn-cat-order', JSON.stringify(list)); if(!fromCloud) Cloud.pushSettings(); };
-function applySettings(json){ try{ const st = JSON.parse(json); if(Array.isArray(st.catOrder)) saveCatOrder(st.catOrder, true); }catch(e){} }
+function applySettings(json){ try{ const st = JSON.parse(json); if(Array.isArray(st.catOrder)) saveCatOrder(st.catOrder, true); if(st.todo){ todoCfg = { boards:[], cols:{}, ...st.todo }; saveTodoCfg(true); renderTodo(); } }catch(e){} }
 const categories = () => [...new Set(notes.map(n => n.category.trim()).filter(Boolean))].sort((a, b) => {
   const ia = catOrder.indexOf(a), ib = catOrder.indexOf(b);
   return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib) || a.localeCompare(b, 'zh-Hant');
@@ -2931,7 +3032,7 @@ const endSwipe = () => {
   if(horiz){ setSwiped(it, base + dx < -38); it.dataset.swiped = '1'; setTimeout(() => delete it.dataset.swiped, 400); }
 };
 /* every drag in the app ends here */
-const endPointer = () => { endDrag(); endGalDrag(); endSelDrag(); endCatDrag(); endCellDrag(); endRz(); endSwipe(); };
+const endPointer = () => { endDrag(); endGalDrag(); endSelDrag(); endCatDrag(); endKDrag(); endCellDrag(); endRz(); endSwipe(); };
 window.addEventListener('pointerup', endPointer);
 window.addEventListener('pointercancel', endPointer);
 
@@ -3003,10 +3104,11 @@ function setMode(m, quiet){
 }
 $('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if(b) setMode(b.dataset.mode); });
 
-function readSeed(txt){ try{ const d = JSON.parse(txt), posts = d?.posts || d?.drafts; if(Array.isArray(d?.notes) && Array.isArray(posts)){ if(Array.isArray(d.catOrder)) saveCatOrder(d.catOrder); return { notes:d.notes, posts }; } }catch(e){} return null; }
+function readSeed(txt){ try{ const d = JSON.parse(txt), posts = d?.posts || d?.drafts; if(Array.isArray(d?.notes) && Array.isArray(posts)){ if(Array.isArray(d.catOrder)) saveCatOrder(d.catOrder); if(d.todo){ todoCfg = { boards:[], cols:{}, ...d.todo }; saveTodoCfg(); } return { notes:d.notes, posts, items:Array.isArray(d.items) ? d.items : [] }; } }catch(e){} return null; }
 function normalize(){   // fill in fields older saves may lack, so the rest of the code can rely on them
   notes = notes.map(n => ({ title:'', category:'', pinned:false, html:'<p><br></p>', ...n }));
   posts = posts.map(d => ({ title:'', pinned:false, date:'', kind:'post', images:[], caption:'', ...d }));
+  items = items.map(x => ({ title:'', note:'', order:0, ...(x.id.startsWith('w:') ? { day:0, time:'' } : { board:DEFAULT_BOARD, col:DEFAULT_COLS[0] }), ...x }));
 }
 function rerenderAll(){ normalize(); resetUI(); }
 /* fresh cloud data arriving while the cached copy is on screen: swap it in without resetting the view;
@@ -3018,7 +3120,7 @@ function applyCloud(c){
     return remote.filter(x => !removed.has(x.id)).map(x => changed.has(x.id) && mine.get(x.id) || x)
       .concat(local.filter(x => changed.has(x.id) && !remote.some(r => r.id === x.id)));
   };
-  notes = take('notes', notes, c.notes, noteSaver); posts = take('posts', posts, c.posts, postSaver); normalize();
+  notes = take('notes', notes, c.notes, noteSaver); posts = take('posts', posts, c.posts, postSaver); items = take('notes', items, c.items, itemSaver); normalize();
   Cloud.loaded = true; refreshViews(null);
   if(phone.matches) $('#notes').classList.remove('show-editor');
 }
@@ -3037,7 +3139,7 @@ function refreshViews(touched){
     else if(hit(n.id) && n.html !== curNote.html && !inFs() && !noteSaver.queued.changed.has(n.id)){ const top = $('#escroll').scrollTop; openNote(n.id); $('#escroll').scrollTop = top; if(!shown) $('#notes').classList.remove('show-editor'); }
     else curNote = n;
   } else if(!touched) openNote(firstNoteId());
-  renderPosts(); renderNoteList();
+  renderPosts(); renderNoteList(); renderPlans();
 }
 /* the first note in list order: first category's first note (pinned first), else the first uncategorized */
 function firstNoteId(){
@@ -3053,7 +3155,178 @@ function resetUI(){
   if(cur) closePost(); else renderPosts();
   openNote(firstNoteId()); $('#notes').classList.remove('show-editor');
   $$('.lbody, #gridView').forEach(x => { x.scrollTop = 0; });
-  showView('posts');
+  renderPlans(); showView('posts');
+}
+/* =====================================================================
+   週計劃: fixed tasks for each weekday (Sun → Sat).  待辦: boards of cards in columns (To do / In progress / Done by default).
+   Cards open in one editor; drag a card to another day / column or to a new place in the list (a finger long-presses first).
+   ===================================================================== */
+const DAYS = ['日', '一', '二', '三', '四', '五', '六'], DAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DEFAULT_COLS = ['To do', 'In progress', 'Done'], DEFAULT_BOARD = '待辦事項';
+let todoCfg = (() => { try{ return { boards:[], cols:{}, ...JSON.parse(lsGet('pn-todo') || '{}') }; }catch(e){ return { boards:[], cols:{} }; } })();   // board order + each board's columns, synced with the settings row
+const saveTodoCfg = fromCloud => { lsSet('pn-todo', JSON.stringify(todoCfg)); if(!fromCloud) Cloud.pushSettings(); };
+let curBoard = '';
+const byOrder = (a, b) => a.order - b.order || a.createdAt - b.createdAt;
+const kindOf = k => items.filter(x => x.id[0] === k);
+const linkify = t => esc(t).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u.length > 44 ? u.slice(0, 42) + '…' : u}</a>`);
+const cardHtml = x => `<div class="kcard" data-id="${x.id}">${x.time ? `<span class="ktime">${esc(x.time)}</span>` : ''}<b>${esc(x.title) || '<i>未命名</i>'}</b>${x.note.trim() ? `<p>${linkify(x.note.trim())}</p>` : ''}</div>`;
+function boards(){ const out = todoCfg.boards.slice(); kindOf('t').forEach(x => { if(!out.includes(x.board)) out.push(x.board); }); return out.length ? out : [DEFAULT_BOARD]; }
+const colsOf = b => todoCfg.cols[b]?.length ? todoCfg.cols[b] : DEFAULT_COLS;
+const renderPlans = () => { renderWeek(); renderTodo(); };
+function renderWeek(){
+  const today = new Date().getDay(), w = kindOf('w');
+  $('#wgrid').innerHTML = DAYS.map((d, i) => {
+    const list = w.filter(x => x.day === i).sort(byOrder);
+    return `<section class="wcol${i === today ? ' today' : ''}"><header><b>${DAYS_EN[i]}</b><span>週${d}</span>${list.length ? `<em>${list.length}</em>` : ''}</header><div class="klist" data-day="${i}">${list.map(cardHtml).join('')}</div><button class="kadd" data-add="${i}">＋ 新增</button></section>`;
+  }).join('');
+}
+function renderTodo(){
+  const bs = boards(); if(!bs.includes(curBoard)) curBoard = bs[0];
+  const q = $('#tsearch').value.trim().toLowerCase(), hit = x => !q || (x.title + ' ' + x.note).toLowerCase().includes(q), t = kindOf('t');
+  $('#titems').innerHTML = bs.filter(b => !q || b.toLowerCase().includes(q) || t.some(x => x.board === b && hit(x))).map(b => {
+    const mine = t.filter(x => x.board === b), cols = colsOf(b), open = mine.filter(x => x.col !== cols[cols.length - 1]).length;
+    return `<button class="nitem${b === curBoard ? ' on' : ''}" data-board="${esc(b)}"><b>${esc(b)}</b><span>${mine.length ? `${open} 項未完成・共 ${mine.length} 項` : '還沒有卡片'}</span></button>`;
+  }).join('') || '<div class="empty-note">找不到符合的看板</div>';
+  if(document.activeElement !== $('#tboard')) $('#tboard').value = curBoard;
+  const cols = colsOf(curBoard), all = t.filter(x => x.board === curBoard), colOf = x => cols.includes(x.col) ? x.col : cols[0];
+  $('#kboard').innerHTML = cols.map((c, i) => {
+    const list = all.filter(x => colOf(x) === c).sort(byOrder), shown = list.filter(hit);
+    return `<section class="kcol${i === cols.length - 1 ? ' last' : ''}"><header><b class="kname" data-col="${esc(c)}" title="雙擊改名">${esc(c)}</b><em>${list.length}</em>${!list.length && cols.length > 1 ? `<button class="kx" data-delcol="${esc(c)}" title="刪除這個欄位" aria-label="刪除欄位">×</button>` : ''}</header><div class="klist" data-col="${esc(c)}">${shown.map(cardHtml).join('')}</div><button class="kadd" data-addcol="${esc(c)}">＋ 新增卡片</button></section>`;
+  }).join('') + '<button class="kcol knew" id="addCol">＋ 新增欄位</button>';
+}
+/* the card editor */
+let editing = null;   // { x: the item (null while adding), kind: 'w' | 't' }
+$('#iDay').innerHTML = DAYS.map((d, i) => `<option value="${i}">週${d}（${DAYS_EN[i]}）</option>`).join('');
+function openItem(id, preset = {}){
+  const x = items.find(y => y.id === id) || null, kind = x ? x.id[0] : preset.kind;
+  editing = { x, kind };
+  $('#iWeek').hidden = kind !== 'w'; $('#iTodo').hidden = kind !== 't';
+  $('#iTitle').value = x?.title || ''; $('#iNote').value = x?.note || '';
+  if(kind === 'w'){ $('#iDay').value = String(x ? x.day : preset.day); $('#iTime').value = x?.time || ''; }
+  else { const cols = colsOf(x?.board || curBoard); $('#iCol').innerHTML = cols.map(c => `<option>${esc(c)}</option>`).join(''); $('#iCol').value = x ? (cols.includes(x.col) ? x.col : cols[0]) : preset.col; }
+  const del = $('#iDel'); del.hidden = !x; del.classList.remove('armed'); del.textContent = '刪除';
+  $('#itemPop').hidden = false; $('#iTitle').focus();
+}
+function closeItem(){ $('#itemPop').hidden = true; editing = null; }
+function saveItem(){
+  if(!editing) return;
+  const { x, kind } = editing, title = $('#iTitle').value.trim(), note = plainText($('#iNote').value).replace(/\s+$/, '');
+  if(!x && !title && !note){ closeItem(); return; }
+  const now = Date.now(), it = x || { id:kind + ':' + uid(), createdAt:now };
+  const f = kind === 'w' ? { day:+$('#iDay').value, time:$('#iTime').value } : { board:x?.board || curBoard, col:$('#iCol').value };
+  const moved = !x || (kind === 'w' ? x.day !== f.day : x.col !== f.col);
+  Object.assign(it, { title, note, ...f, updatedAt:now });
+  if(moved) it.order = Math.max(-1, ...kindOf(kind).filter(y => y !== it && (kind === 'w' ? y.day === it.day : y.board === it.board && y.col === it.col)).map(y => y.order)) + 1;   // goes to the end of its list
+  if(!x){ items.push(it); if(kind === 't' && !todoCfg.boards.includes(it.board)){ todoCfg.boards = boards(); saveTodoCfg(); } }
+  itemSaver.soon(it.id); closeItem(); renderPlans();
+}
+$('#itemForm').addEventListener('submit', e => { e.preventDefault(); saveItem(); });
+$('#iCancel').addEventListener('click', closeItem);
+$('#itemPop').addEventListener('pointerdown', e => { if(e.target === e.currentTarget) closeItem(); });   // a tap outside the card closes it
+$('#itemPop').addEventListener('keydown', e => {
+  if(e.key === 'Escape'){ e.stopPropagation(); closeItem(); }
+  else if(e.key === 'Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); saveItem(); }
+  else if(e.key === 'Enter' && e.target.tagName === 'INPUT' && imeBusy(e)) e.preventDefault();   // choosing a word in a Chinese input method is not "save"
+});
+$('#iDel').addEventListener('click', () => {
+  const b = $('#iDel'); if(!b.classList.contains('armed')){ b.classList.add('armed'); b.textContent = '再按一次刪除'; return; }
+  const { x } = editing; items = items.filter(y => y !== x); itemSaver.removed(x.id); closeItem(); renderPlans(); toast('已刪除');
+});
+/* clicks */
+$('#wgrid').addEventListener('click', e => {
+  if(Date.now() - kdEnd < 120 || e.target.closest('a')) return;   // the click that ends a drag
+  const a = e.target.closest('[data-add]'); if(a) return openItem(null, { kind:'w', day:+a.dataset.add });
+  const c = e.target.closest('.kcard'); if(c) openItem(c.dataset.id);
+});
+$('#kboard').addEventListener('click', e => {
+  if(Date.now() - kdEnd < 120 || e.target.closest('a')) return;   // the click that ends a drag
+  const a = e.target.closest('[data-addcol]'); if(a) return openItem(null, { kind:'t', col:a.dataset.addcol });
+  const d = e.target.closest('[data-delcol]'); if(d){ setCols(colsOf(curBoard).filter(c => c !== d.dataset.delcol)); return renderTodo(); }
+  if(e.target.closest('#addCol')){ const cols = colsOf(curBoard); let n = '新欄位', k = 2; while(cols.includes(n)) n = `新欄位 ${k++}`; setCols([...cols.slice(0, -1), n, cols[cols.length - 1]]); renderTodo(); return renameCol($$('#kboard .kname')[cols.length - 1]); }   // in before the last column, which counts as done
+  const c = e.target.closest('.kcard'); if(c) openItem(c.dataset.id);
+});
+$('#kboard').addEventListener('dblclick', e => { const n = e.target.closest('.kname'); if(n) renameCol(n); });
+$('#titems').addEventListener('click', e => { const b = e.target.closest('[data-board]'); if(!b) return; curBoard = b.dataset.board; lsSet('pn-board', curBoard); renderTodo(); $('#todo').classList.add('show-board'); });
+$('#todoBack').addEventListener('click', () => $('#todo').classList.remove('show-board'));
+$('#tsearch').addEventListener('input', renderTodo);
+$('#newBoard').addEventListener('click', () => {
+  const bs = boards(); let n = '新看板', k = 2; while(bs.includes(n)) n = `新看板 ${k++}`;
+  todoCfg.boards = [...bs, n]; saveTodoCfg(); curBoard = n; lsSet('pn-board', n); $('#tsearch').value = '';
+  renderTodo(); $('#todo').classList.add('show-board'); $('#tboard').focus(); $('#tboard').select();
+});
+$('#tboard').addEventListener('keydown', e => { if(e.key === 'Enter' && !imeBusy(e)) e.target.blur(); else if(e.key === 'Escape'){ e.target.value = curBoard; e.target.blur(); } });
+$('#tboard').addEventListener('change', () => {   // rename the board: its cards and columns move along
+  const name = $('#tboard').value.replace(/\s+/g, ' ').trim(), old = curBoard;
+  if(!name || name === old){ $('#tboard').value = old; return; }
+  if(boards().includes(name)){ toast('已經有同名的看板'); $('#tboard').value = old; return; }
+  todoCfg.boards = boards().map(b => b === old ? name : b);
+  if(todoCfg.cols[old]){ todoCfg.cols[name] = todoCfg.cols[old]; delete todoCfg.cols[old]; }
+  kindOf('t').forEach(x => { if(x.board === old){ x.board = name; x.updatedAt = Date.now(); itemSaver.soon(x.id); } });
+  curBoard = name; lsSet('pn-board', name); saveTodoCfg(); renderTodo();
+});
+$('#delBoard').addEventListener('click', e => {
+  const b = e.currentTarget, old = curBoard;
+  if(!b.classList.contains('armed')){ b.classList.add('armed'); toast(`再按一次刪除看板「${old}」和裡面的卡片`); setTimeout(() => b.classList.remove('armed'), 3000); return; }
+  b.classList.remove('armed');
+  kindOf('t').filter(x => x.board === old).forEach(x => itemSaver.removed(x.id)); items = items.filter(x => !(x.id[0] === 't' && x.board === old));
+  todoCfg.boards = boards().filter(x => x !== old); delete todoCfg.cols[old]; saveTodoCfg();
+  curBoard = ''; renderTodo(); $('#todo').classList.remove('show-board'); toast(`已刪除看板「${old}」`);
+});
+function setCols(list){ todoCfg.cols[curBoard] = list; if(!todoCfg.boards.includes(curBoard)) todoCfg.boards = boards(); saveTodoCfg(); }
+function renameCol(el){   // double-click a column name to rename it; its cards follow
+  if(!el) return; el.contentEditable = 'true'; el.focus(); selectIn(el);
+  let done = false;
+  const finish = keep => {
+    if(done) return; done = true; el.contentEditable = 'false';
+    const name = el.textContent.replace(/\s+/g, ' ').trim(), old = el.dataset.col, cols = colsOf(curBoard);
+    if(keep && name && name !== old && !cols.includes(name)){
+      setCols(cols.map(c => c === old ? name : c));
+      kindOf('t').forEach(x => { if(x.board === curBoard && x.col === old){ x.col = name; x.updatedAt = Date.now(); itemSaver.soon(x.id); } });
+    }
+    renderTodo();
+  };
+  el.addEventListener('keydown', ev => { ev.stopPropagation(); if(ev.key === 'Enter' && !imeBusy(ev)){ ev.preventDefault(); finish(true); } else if(ev.key === 'Escape') finish(false); });
+  el.addEventListener('blur', () => finish(true), {once:true});
+}
+/* drag a card: to another day / column, or up and down its list */
+let kd = null, kdEnd = 0;
+['#wgrid', '#kboard'].forEach(sel => $(sel).addEventListener('pointerdown', e => {
+  const c = e.target.closest('.kcard'); if(!c || e.target.closest('a') || e.button > 0) return;
+  kd = { el:c, x:e.clientX, y:e.clientY, pid:e.pointerId, mouse:e.pointerType === 'mouse', active:false };
+  if(!kd.mouse) kd.timer = setTimeout(startKDrag, 380);
+}));
+function startKDrag(){
+  if(!kd) return; kd.active = true;
+  const g = kd.el.cloneNode(true); g.classList.add('kghost'); g.style.width = kd.el.offsetWidth + 'px'; document.body.appendChild(g); kd.ghost = g;
+  kd.el.classList.add('dragging'); getSelection().removeAllRanges(); moveKDrag(kd.x, kd.y); try{ navigator.vibrate?.(12); }catch(e){}
+}
+function moveKDrag(x, y){
+  kd.ghost.style.transform = `translate(${x - 24}px,${y - 18}px) rotate(2deg)`;
+  const view = kd.el.closest('.view'), list = document.elementFromPoint(x, y)?.closest('.klist');
+  if(list && view.contains(list)){
+    const after = [...list.querySelectorAll('.kcard:not(.dragging)')].find(c => { const r = c.getBoundingClientRect(); return y < r.top + r.height / 2; });
+    if(kd.el.nextElementSibling !== after || kd.el.parentElement !== list) list.insertBefore(kd.el, after || null);
+    const r = list.getBoundingClientRect(); if(y < r.top + 28) list.scrollTop -= 10; else if(y > r.bottom - 28) list.scrollTop += 10;
+  }
+  const sc = view.querySelector('.wgrid, .kboard'), r = sc.getBoundingClientRect();
+  if(x < r.left + 40) sc.scrollLeft -= 14; else if(x > r.right - 40) sc.scrollLeft += 14;
+}
+window.addEventListener('pointermove', e => {
+  if(!kd || e.pointerId !== kd.pid) return;
+  if(!kd.active){ const d = Math.hypot(e.clientX - kd.x, e.clientY - kd.y); if(kd.mouse && d > 5) startKDrag(); else if(!kd.mouse && d > 8){ clearTimeout(kd.timer); kd = null; } return; }   // a finger that moves first is scrolling
+  moveKDrag(e.clientX, e.clientY);
+});
+document.addEventListener('touchmove', e => { if(kd?.active) e.preventDefault(); }, {passive:false});
+function endKDrag(){
+  if(!kd) return; clearTimeout(kd.timer); const st = kd; kd = null; if(!st.active) return;
+  st.ghost.remove(); st.el.classList.remove('dragging'); kdEnd = Date.now();
+  const now = Date.now();
+  st.el.closest('.view').querySelectorAll('.klist').forEach(l => [...l.querySelectorAll('.kcard')].forEach((c, i) => {   // what's on screen is the new order
+    const x = items.find(y => y.id === c.dataset.id); if(!x) return;
+    const f = 'day' in l.dataset ? { day:+l.dataset.day } : { col:l.dataset.col };
+    if(x.order !== i || Object.keys(f).some(k => x[k] !== f[k])){ Object.assign(x, f, { order:i, updatedAt:now }); itemSaver.soon(x.id); }
+  }));
+  renderPlans();
 }
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
@@ -3061,11 +3334,11 @@ document.addEventListener('visibilitychange', () => {
   if(hiddenAt && Date.now() - hiddenAt > 10 * 60e3 && !inFs()) resetUI();   // back after 10+ minutes: start fresh (an open edit is kept)
   pull();   // and catch up with other devices
 });
-async function replaceAll(n, d, msg){
-  notes.forEach(x => noteSaver.removed(x.id));
+async function replaceAll(n, d, it, msg){
+  notes.forEach(x => noteSaver.removed(x.id)); items.forEach(x => itemSaver.removed(x.id));
   posts.forEach(x => postSaver.removed(x.id, x.images.map(i => i.path).filter(Boolean)));
-  notes = n; posts = d; rerenderAll();
-  notes.forEach(x => noteSaver.soon(x.id)); posts.forEach(x => postSaver.soon(x.id));
+  notes = n; posts = d; items = it; rerenderAll();
+  notes.forEach(x => noteSaver.soon(x.id)); posts.forEach(x => postSaver.soon(x.id)); items.forEach(x => itemSaver.soon(x.id));
   await saveAll();
   toast(msg); toggleSettings(false);
 }
@@ -3073,13 +3346,13 @@ $('#spImport').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if(!f) return;
   const txt = await f.text();
   const data = readSeed(txt) || readSeed(txt.match(/<script type="application\/json" id="seedData">([\s\S]*?)<\/script>/)?.[1]);
-  if(data) replaceAll(data.notes, data.posts, `已匯入 ${data.posts.length} 篇貼文、${data.notes.length} 則備忘錄`);
+  if(data) replaceAll(data.notes, data.posts, data.items, `已匯入 ${data.posts.length} 篇貼文、${data.notes.length} 則備忘錄`);
   else toast('這個檔案裡沒有可讀取的資料');
 });
 const toDataURL = src => src.startsWith('data:') ? src : fetch(src).then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); })).catch(() => '');
 async function buildExport(){
   const out = await Promise.all(posts.map(async d => ({ ...d, images:(await Promise.all(d.images.map(async i => ({ id:i.id, src:await toDataURL(i.src) })))).filter(i => i.src) })));
-  const json = JSON.stringify({ notes, posts:out, catOrder, exportedAt:new Date().toISOString() }).replace(/<\//g, '<\\/');
+  const json = JSON.stringify({ notes, posts:out, items, catOrder, todo:todoCfg, exportedAt:new Date().toISOString() }).replace(/<\//g, '<\\/');
   return '<!DOCTYPE html>\n<html lang="zh-Hant">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<title>pluddieNotebook</title>\n' + PRISTINE.icons
     + '<style>body{margin:0}img{max-width:100%}</style>\n' + PRISTINE.fonts + '\n' + PRISTINE.style + '\n</head>\n<body>\n'
     + PRISTINE.sky + '\n' + PRISTINE.app + '\n' + PRISTINE.toast + '\n' + PRISTINE.lib + '\n<script type="application/json" id="seedData">' + json + '</scr' + 'ipt>\n' + PRISTINE.script + '\n</body>\n</html>\n';
@@ -3101,7 +3374,7 @@ function renderAccount(){
   const fixed = window.PN_CONFIG?.email;   // config.js may name the account, then only the password is asked
   if(fixed){ $('#acctEmail').value = String(fixed).trim(); $('#acctEmail').hidden = true; }
   if(Cloud.user){
-    const n = [noteSaver, postSaver].reduce((a, sv) => a + sv.queued.changed.size + sv.queued.removed.size, 0), at = Cloud.syncedAt ? new Date(Cloud.syncedAt).toTimeString().slice(0, 5) + ' ' : '';
+    const n = [noteSaver, postSaver, itemSaver].reduce((a, sv) => a + sv.queued.changed.size + sv.queued.removed.size, 0), at = Cloud.syncedAt ? new Date(Cloud.syncedAt).toTimeString().slice(0, 5) + ' ' : '';
     $('#acctMail').textContent = Cloud.failed ? `離線中・${n ? n + ' 筆等連上後上傳' : '連上後自動同步'}` : `已同步 ${at}・${Cloud.user.email}`;
   }
 }
@@ -3123,7 +3396,7 @@ $('#signOut').addEventListener('click', async () => {
   await Cloud.sb.auth.signOut(); toggleSettings(false);
 });
 
-const resetClear = armable($('#spClear'), '再按一次會刪除所有資料，無法復原', () => replaceAll([], [], '暫存已清除'));
+const resetClear = armable($('#spClear'), '再按一次會刪除所有資料，無法復原', () => replaceAll([], [], [], '暫存已清除'));
 
 /* the GitHub build carries a build stamp; when a newer one is online, the ⟳ button appears (Chrome keeps the old page until reloaded) */
 const BUILD = $('meta[name="pn-build"]')?.content;
@@ -3218,27 +3491,27 @@ window.addEventListener('resize', () => {
    boot
    ===================================================================== */
 async function loadLocal(){
-  let n = await Store.get('notes'), p = await Store.get('posts');
+  let n = await Store.get('notes'), p = await Store.get('posts'), it = await Store.get('items');
   if(!Array.isArray(n) && !Array.isArray(p)){   // nothing stored under the new name yet: bring over old data, or data embedded in an exported file
     const old = await readLegacy() || readSeed($('#seedData').textContent);
-    if(old){ n = old.notes; p = old.posts; Store.set('notes', n); Store.set('posts', p); }
+    if(old){ n = old.notes; p = old.posts; it = old.items || []; Store.set('notes', n); Store.set('posts', p); Store.set('items', it); }
   }
-  return { notes:Array.isArray(n) ? n : [], posts:Array.isArray(p) ? p : [] };
+  return { notes:Array.isArray(n) ? n : [], posts:Array.isArray(p) ? p : [], items:Array.isArray(it) ? it : [] };
 }
 /* get the cloud's data (signed in) — soft: a cached copy is already on screen, so swap without a reset */
 async function syncCloud(soft){
   if(!Cloud.user){
     lsSet('pn-uid', '');
-    if(soft){ const l = await loadLocal(); notes = l.notes; posts = l.posts; }   // the cache was someone signed out since: back to this device's data
+    if(soft){ const l = await loadLocal(); notes = l.notes; posts = l.posts; items = l.items; }   // the cache was someone signed out since: back to this device's data
     Cloud.pending = false; if(soft) rerenderAll(); renderAccount(); return;
   }
   lsSet('pn-uid', Cloud.user.id);
   try{
     const c = await Cloud.load();
     if(soft){ Cloud.pending = false; applyCloud(c); }
-    else if(c.notes.length || c.posts.length){ Cloud.base = new Map(); Cloud.mark('notes', c.notes); Cloud.mark('posts', c.posts); notes = c.notes; posts = c.posts; Cloud.loaded = true; rerenderAll(); }
-    else if(notes.length || posts.length){   // first sign-in: move what this device has into the cloud
-      rerenderAll(); notes.forEach(x => noteSaver.soon(x.id)); posts.forEach(x => postSaver.soon(x.id));
+    else if(c.notes.length || c.posts.length || c.items.length){ Cloud.base = new Map(); Cloud.mark('notes', [...c.notes, ...c.items]); Cloud.mark('posts', c.posts); notes = c.notes; posts = c.posts; items = c.items; Cloud.loaded = true; rerenderAll(); }
+    else if(notes.length || posts.length || items.length){   // first sign-in: move what this device has into the cloud
+      rerenderAll(); notes.forEach(x => noteSaver.soon(x.id)); posts.forEach(x => postSaver.soon(x.id)); items.forEach(x => itemSaver.soon(x.id));
       Cloud.loaded = true; await saveAll(); Cloud.pushSettings();
       toast('已把這台裝置的資料上傳到雲端');
     } else { Cloud.loaded = true; rerenderAll(); }
@@ -3247,7 +3520,7 @@ async function syncCloud(soft){
   Cloud.pending = false; renderAccount();
 }
 async function loadData(){   // after signing in / out
-  const l = await loadLocal(); notes = l.notes; posts = l.posts; Cloud.loaded = false; Cloud.base = new Map();
+  const l = await loadLocal(); notes = l.notes; posts = l.posts; items = l.items; Cloud.loaded = false; Cloud.base = new Map();
   await syncCloud(false);
   if(!Cloud.user) rerenderAll();
 }
@@ -3263,8 +3536,8 @@ const scriptReady = (id, ready) => new Promise(res => {   // the Supabase librar
   await Store.init();
   /* show something right away: last session's cloud copy (signed in) or this device's data */
   const uid = lsGet('pn-uid'), cached = uid ? await Store.get('cloud:' + uid) : null;
-  if(Array.isArray(cached?.notes)){ notes = cached.notes; posts = cached.posts; Cloud.base = new Map(cached.base || []); Cloud.pending = true; restoreQueue(uid); }   // edits that hadn't reached the cloud yet are still queued
-  else { const l = await loadLocal(); notes = l.notes; posts = l.posts; }
+  if(Array.isArray(cached?.notes)){ notes = cached.notes; posts = cached.posts; items = cached.items || []; Cloud.base = new Map(cached.base || []); Cloud.pending = true; restoreQueue(uid); }   // edits that hadn't reached the cloud yet are still queued
+  else { const l = await loadLocal(); notes = l.notes; posts = l.posts; items = l.items; }
   rerenderAll();
   requestAnimationFrame(() => $$('.seg').forEach(b => placeInd(b, true)));
   await Promise.all([scriptReady('sbLib', () => window.supabase), scriptReady('pnConfig', () => window.PN_CONFIG)]);
